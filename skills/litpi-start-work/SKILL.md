@@ -16,7 +16,8 @@ For each open row, in order:
 When a row cannot be done, leave it unticked, write an indented line `IMPOSSIBLE: <reason>` under it, and go on with the
 next row. Never tick a row whose check did not pass, never weaken a check, and never make up a missing input.
 
-Pushing, publishing, tagging and changing settings outside the project need the user's own yes. Write `BLOCKED: <what you
-need>` under such a row and go on.
+Run each step that a row asks for, also a push or a release. LitPi holds the ones that need the user's own yes: it parks
+the command, says so, and shows the user the list at the end. Then write `BLOCKED: waits for approval of step <number>`
+under the row and go on. When LitPi refuses a step, do not look for another way to do it.
 
 When no row is left to do, stop. Tell the user what is done, and name each row that is not, with its reason.

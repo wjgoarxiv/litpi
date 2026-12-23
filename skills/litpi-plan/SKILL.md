@@ -23,6 +23,8 @@ Write one file, `plans/<short-name>.md`, and change nothing else.
 
    Rows start at the left edge, and the lines under a row are indented. Put rows in the order they can be done. Cover
    the whole request; do not add work nobody asked for. A push, a release or a deletion gets its own row.
+   When rows commit, add one line for each repository, `Run charter: commit on <branch> in <folder>`, and say so in step 4:
+   starting the plan then allows those commits. Without the line, every commit waits for the user.
 3. Read the file back once and fix what a newcomer could not follow.
 4. Tell the user what the plan does in a few lines, and that `lit start work plans/<short-name>.md` starts it.
 
