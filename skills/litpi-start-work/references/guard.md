@@ -15,7 +15,8 @@ inside the project, `git add`, `status`, `diff`, `log`, `fetch`, `worktree`, and
 - A global install such as `npm install -g`. Starting another `pi` or `omp` (`--version`, `--help` and `list` pass).
 - A command LitPi cannot read: a variable or `$(...)` as the program, the script, the folder to delete or the text
   of `sh -c`; text piped into a shell; scripts that call scripts more than six deep; a script that the same command
-  downloads or generates first, or that comes with a repository it clones from a server or a branch it switches to.
+  downloads or generates first, or that comes with a repository it clones from a server. After a switch to another
+  branch, a script that is not here now is held; one that is here is read as it is now.
 
 **Parked, answered by `lit approve x`.** These reach other people, or cannot be undone.
 - `git push` (a `--dry-run` passes), `git tag` that makes or removes a tag, `git reset --hard` or to another commit

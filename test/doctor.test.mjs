@@ -24,8 +24,9 @@ test('a clean home with both programs: nothing fails, nothing is written, and it
   const lines = look();
   assert.deepEqual(states(lines, 'fail'), []);
   const [pi, omp] = states(lines, 'note');
-  assert.match(pi, /Add it with: pi install \/\S+litpi$/u);
-  assert.match(omp, /Add it with: omp plugin install \/\S+litpi$/u);
+  const root = join(import.meta.dirname, '..'); // whatever this folder is called
+  assert.ok(pi.endsWith(`Add it with: pi install ${root}`), pi);
+  assert.ok(omp.endsWith(`Add it with: omp plugin install ${root}`), omp);
   assert.deepEqual(readdirSync(home), []);
   assert.match(report(lines), /^LitPi \d+\.\d+\.\d+\n {2}ok/u);
 });

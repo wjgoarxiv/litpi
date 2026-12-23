@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs, { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -132,6 +133,33 @@ TABLE.approve.push(
   'git restore .', 'git restore --staged --worktree .', 'git config --unset user.name',
 );
 TABLE.refuse.push('git log -p -- .env', "python3 - x <<'EOF'\nprint(open('.env').read())\nEOF");
+// What the last short look at those fixes found.
+for (const folder of ['site', 'node_modules/.bin']) mkdirSync(join(project, folder), { recursive: true });
+put('site/package.json', JSON.stringify({ scripts: { deploy: 'git push' } }));
+put('node_modules/.bin/vitest', '');
+TABLE.free.push(
+  "printf 'echo 100%%\\n' > new.sh && sh new.sh", 'npm --prefix packages/one version',
+  'git switch main && cd packages/one && bun test', 'git switch main && pnpm vitest run', 'git worktree add -b other .worktrees/x main && cd .worktrees/x && pnpm vitest run',
+);
+TABLE.x.push(
+  'rsync -a scripts/ site/ && cd site && npm run deploy', 'cp -R scripts/. site/ && cd site && npm run deploy',
+  'mkdir -p /tmp/litpi-r && cp -R scripts /tmp/litpi-r && sh /tmp/litpi-r/scripts/ship.sh', 'mkdir -p /tmp/litpi-r && cp scripts/ship.sh /tmp/litpi-r && sh /tmp/litpi-r/ship.sh',
+);
+TABLE.approve.push(
+  'git clone https://example.com/r.git litpi-r && cp litpi-r/install.sh . && sh install.sh', 'gh repo clone o/litpi-r -- --depth 1 && cd litpi-r && npm run release', 'git switch -c rel origin/rel && npm run gone',
+);
+test('a percent sign that printf prints does not keep the check busy', () => {
+  // In a program of its own, because a check that never ends would stop the tests too.
+  const code = `import { checkCall } from ${JSON.stringify(new URL('../lib/guard.mjs', import.meta.url).href)};
+    process.stdout.write(checkCall('bash', { command: "printf '%%s\\\\n' x" }, ${JSON.stringify(where)})?.verdict ?? 'free');`;
+  assert.equal(spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', timeout: 5000 }).stdout, 'free');
+});
+test('the digest follows a manifest that the command writes anew', () => {
+  const digest = () => checkCall('bash', { command: "jq '.a=1' site/package.json > t && mv t site/package.json && cd site && npm run deploy" }, where).digest;
+  const before = digest();
+  put('site/package.json', JSON.stringify({ scripts: { deploy: 'git push --force' } }));
+  assert.notEqual(digest(), before);
+});
 test('nothing but a file is opened to be read', () => {
   const { readFileSync: original } = fs;
   const opened = [];
