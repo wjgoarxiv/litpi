@@ -1,6 +1,7 @@
 ---
 name: litpi-handoff
 description: Write HANDOFF.md so that a new session can go on with the work. Use when the user types "lit handoff".
+disable-model-invocation: true
 ---
 
 # Handoff

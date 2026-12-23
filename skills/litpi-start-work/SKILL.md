@@ -1,6 +1,7 @@
 ---
 name: litpi-start-work
 description: Carry out an existing plan file row by row until it is done. Use when the user types lit start work.
+disable-model-invocation: true
 ---
 
 # Start work

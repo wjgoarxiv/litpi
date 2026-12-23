@@ -52,12 +52,30 @@ test('skipping a row keeps its other lines and drops its BLOCKED line', () => {
   assert.equal(skipRow(text, 3).title, '3. Third');
   assert.equal(skipRow(text, 1), null);
 });
-test('lit plan names the plan skill, an ordinary prompt gets nothing', async () => {
-  const { ask, stop, bash } = setup().open();
-  assert.match(await ask('lit plan a small tool'), /litpi-plan/u);
-  for (const prompt of ['write a plan', 'split the file', 'lit planet', 'please lit start work']) assert.equal(await ask(prompt), null);
+test('a lit word names its skill, and naming one starts nothing', async () => {
+  const { said, open, run } = setup();
+  const { ask, type, stop, bash } = open();
+  assert.match(await ask('lit plan a small tool'), /Read \/\S+\/litpi-plan\/SKILL\.md/u);
+  assert.match(await ask('lit plan review plans/a.md'), /litpi-review\/SKILL\.md/u);
+  assert.match(await ask('lit make it faster'), /litpi-loop\/SKILL\.md/u);
+  assert.match(await ask('lit start work on the parser please'), /nothing was started/u);
+  assert.deepEqual(await type('lit'), { handled: true });
+  assert.deepEqual(await type('lit help'), { handled: true });
+  assert.match(said[1], /lit review: /u);
   assert.equal(await stop(), null);
+  assert.equal(run(), undefined);
   assert.equal(await bash(PUSH), null); // the guard belongs to a running plan
+});
+test('a prompt without lit may get one hint per skill, and none while a plan runs', async () => {
+  const { open } = setup();
+  const { ask } = open();
+  for (const prompt of ['add a review column', 'hello', 'please lit start work']) assert.equal(await ask(prompt), null, prompt);
+  assert.match(await ask('why does the login test fail?'), /litpi-debug\/SKILL\.md may fit/u);
+  assert.equal(await ask('why is it slow now?'), null);
+  assert.match(await ask('make a deck from notes.md'), /litpi-extras/u);
+  assert.match(await open('s2').ask('why does the login test fail?'), /litpi-debug/u);
+  await ask('lit start work');
+  assert.equal(await ask('split this into a few clean commits'), null);
 });
 test('a started plan goes on until no row is open, and then the guard is off', async () => {
   const { open, change, run } = setup();

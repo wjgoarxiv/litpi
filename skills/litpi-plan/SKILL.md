@@ -1,6 +1,7 @@
 ---
 name: litpi-plan
 description: Write a plan file before any code. Use when the user types lit plan, or asks for a plan first.
+disable-model-invocation: true
 ---
 
 # Plan
