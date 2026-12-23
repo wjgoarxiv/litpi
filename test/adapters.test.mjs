@@ -8,8 +8,9 @@ import { connectPi } from '../lib/pi.mjs';
 const ctx = { cwd: '/work' };
 function host(connect, parts) {
   const handlers = {};
-  connect({ on: (name, handler) => { handlers[name] = handler; } }, createCore(parts, null));
-  return (name, event = {}) => handlers[name](event, ctx);
+  const sent = [];
+  connect({ on: (name, handler) => { handlers[name] = handler; }, sendMessage: (...message) => sent.push(message) }, createCore(parts, null));
+  return Object.assign((name, event = {}) => handlers[name](event, ctx), { sent });
 }
 
 for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
@@ -38,6 +39,12 @@ for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
     const fire = host(connect, Object.fromEntries(names.map((part) => [part, () => { seen.push(part); }])));
     for (const event of ['session_start', 'session_before_compact', 'session_compact']) assert.equal(await fire(event), undefined);
     assert.deepEqual(seen, names);
+    assert.deepEqual(fire.sent, []);
+  });
+  test(`${name}: what the core says after a compaction reaches the agent`, async () => {
+    const fire = host(connect, { afterCompact: () => 'row 2' });
+    await fire('session_compact');
+    assert.deepEqual(fire.sent, [[{ customType: 'litpi', content: 'row 2', display: false }, { deliverAs: 'steer' }]]);
   });
 }
 
