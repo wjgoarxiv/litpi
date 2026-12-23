@@ -1,0 +1,19 @@
+{
+  "name": "@litfamily/litpi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plan, build, check and hand off work in pi and oh-my-pi.",
+  "keywords": ["pi-package"],
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "pi": {
+    "extensions": ["./extensions/litpi.ts"],
+    "skills": ["./skills"]
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": ["extensions", "lib", "skills"],
+  "license": "MIT",
+  "author": "LitPi contributors"
+}

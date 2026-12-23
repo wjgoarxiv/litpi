@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createCore } from '../lib/core.mjs';
+import { connectOmp } from '../lib/omp.mjs';
+import { connectPi } from '../lib/pi.mjs';
+
+const ctx = { cwd: '/work' };
+function host(connect, parts) {
+  const handlers = {};
+  connect({ on: (name, handler) => { handlers[name] = handler; } }, createCore(parts, null));
+  return (name, event = {}) => handlers[name](event, ctx);
+}
+
+for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
+  test(`${name}: a refused tool call is blocked with its reason, another runs`, async () => {
+    const toolCall = ({ tool, input, cwd }) => (tool === 'bash' && input.command === 'no' && cwd === '/work' ? 'refused' : null);
+    const fire = host(connect, { toolCall });
+    assert.deepEqual(await fire('tool_call', { toolName: 'bash', input: { command: 'no' } }), { block: true, reason: 'refused' });
+    assert.equal(await fire('tool_call', { toolName: 'bash', input: { command: 'yes' } }), undefined);
+  });
+  test(`${name}: a check that throws blocks the call`, async () => {
+    const fire = host(connect, { toolCall: () => { throw new Error('broken'); } });
+    const answer = await fire('tool_call', { toolName: 'bash', input: {} });
+    assert.equal(answer.block, true);
+    assert.match(answer.reason, /broken/u);
+  });
+  test(`${name}: agent start adds a hidden note`, async () => {
+    const fire = host(connect, { agentStart: ({ prompt }) => (prompt === 'lit go' ? 'context' : null) });
+    assert.deepEqual(await fire('before_agent_start', { prompt: 'lit go' }), {
+      message: { customType: 'litpi', content: 'context', display: false },
+    });
+    assert.equal(await fire('before_agent_start', { prompt: 'hello' }), undefined);
+  });
+  test(`${name}: session start and both compaction events reach the core`, async () => {
+    const names = ['sessionStart', 'beforeCompact', 'afterCompact'];
+    const seen = [];
+    const fire = host(connect, Object.fromEntries(names.map((part) => [part, () => { seen.push(part); }])));
+    for (const event of ['session_start', 'session_before_compact', 'session_compact']) assert.equal(await fire(event), undefined);
+    assert.deepEqual(seen, names);
+  });
+}
+
+const parts = {
+  prompt: ({ text }) => ({ end: { handled: true }, change: { text: 'changed' } })[text],
+  stop: () => 'go on',
+};
+test('pi: prompt and stop answers have its shapes', async () => {
+  const fire = host(connectPi, parts);
+  assert.deepEqual(await fire('input', { text: 'end' }), { action: 'handled' });
+  assert.deepEqual(await fire('input', { text: 'change', images: ['i'] }), { action: 'transform', text: 'changed', images: ['i'] });
+  assert.deepEqual(await fire('input', { text: 'other' }), { action: 'continue' });
+  assert.deepEqual(await fire('agent_before_settle', { entries: ['before'] }), {
+    entries: ['before', { type: 'custom_message', customType: 'litpi', content: 'go on', display: false }],
+    continue: true,
+  });
+  assert.equal(await host(connectPi, {})('agent_before_settle', { entries: [] }), undefined);
+});
+test('oh-my-pi: prompt and stop answers have its shapes, and a switched session counts as a start', async () => {
+  let starts = 0;
+  const fire = host(connectOmp, { ...parts, sessionStart: () => { starts += 1; } });
+  assert.deepEqual(await fire('input', { text: 'end' }), { handled: true });
+  assert.deepEqual(await fire('input', { text: 'change' }), { text: 'changed' });
+  assert.equal(await fire('input', { text: 'other' }), undefined);
+  assert.deepEqual(await fire('session_stop'), { continue: true, additionalContext: 'go on' });
+  assert.equal(await host(connectOmp, {})('session_stop'), undefined);
+  await fire('session_switch');
+  await fire('session_branch');
+  assert.equal(starts, 2);
+});
+test('the core does not name a host', () => {
+  assert.doesNotMatch(readFileSync(new URL('../lib/core.mjs', import.meta.url), 'utf8'), /\b(?:omp|Bun|oh-my-pi)\b/u);
+});
+test('the package entry picks the adapter from the host API', async () => {
+  const { default: load } = await import('../extensions/litpi.ts');
+  const events = (extra) => {
+    const names = [];
+    load({ on: (name) => names.push(name), ...extra });
+    return names;
+  };
+  assert.ok(events({}).includes('agent_before_settle'));
+  assert.ok(events({ zod: {} }).includes('session_stop'));
+});

@@ -1,0 +1,8 @@
+// Both programs load this file through the `pi` key of package.json. Only oh-my-pi's API carries `zod`.
+import { createCore } from '../lib/core.mjs';
+import { connectOmp } from '../lib/omp.mjs';
+import { connectPi } from '../lib/pi.mjs';
+
+export default function (pi: any) {
+  (pi.zod ? connectOmp : connectPi)(pi, createCore());
+}
