@@ -62,7 +62,8 @@ changes nothing in the plan, LitPi pauses the run, so it cannot go round in circ
 While a plan runs, LitPi reads each command before it runs.
 
 - Ordinary work passes: editing files, running tests, reading the git history.
-- Pushes, releases, tags, commits the plan did not announce, and deletions outside the project wait for you.
+- Pushes, releases, tags, commits the plan did not announce, deletions outside the project, and starting another agent
+  wait for you.
 - Files with secrets, and the settings of pi and oh-my-pi, are refused.
 
 | You type | What happens |
@@ -70,11 +71,13 @@ While a plan runs, LitPi reads each command before it runs.
 | `lit approve` | runs the waiting steps, except those marked `[x]` |
 | `lit approve x` | runs all of them, also the ones marked `[x]`, such as a push |
 | `lit deny` | drops them; the agent goes on without them |
+| `lit approve x 2`, `lit deny 2` | the same for step 2 only |
 | `lit skip-row 4` | leaves out one row of the plan |
 | `lit pause`, `lit resume` | stops the run, and goes on with it |
 | `lit cancel` | ends the run and switches the guard off |
 
-An approved step runs once. If a script it uses changed after you saw it, it waits for you again.
+An approved step runs once, in the background, and the agent goes on when it is done. If a script it uses changed after
+you saw it, it waits for you again. These answers count only when you type them in the program itself.
 
 The guard reads commands. It is a safety net for an agent that means well, and a program built to hide what it does can
 get past it. Without a running plan it does nothing, and it never holds a command you type yourself.

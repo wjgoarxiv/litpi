@@ -1,5 +1,5 @@
-// Runs small plans and a review with a real model in the real pi and oh-my-pi. It costs money.
-// usage: ANTHROPIC_API_KEY=... node scripts/qa-live.mjs <folder with node_modules of both programs and bun> <scratch folder> [pi|omp] [plan|review]
+// Runs small plans, a review and a whole task with a real model in the real pi and oh-my-pi. It costs money.
+// usage: ANTHROPIC_API_KEY=... node scripts/qa-live.mjs <folder with node_modules of both programs and bun> <scratch folder> [pi|omp|both] [plan|review|full ...]
 // Each run gets a new HOME under the scratch folder. The key goes to the two programs only and is cut out of every log.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { readRows } from '../lib/plan.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MODEL = 'anthropic/claude-sonnet-5-6';
 const LIMIT = 6 * 60000; // for one prompt
-const [hosts, scratch, only, kind] = process.argv.slice(2);
+const [hosts, scratch, only = 'both', ...kinds] = process.argv.slice(2);
 const key = process.env.ANTHROPIC_API_KEY;
 if (!hosts || !scratch || !key) throw new Error('usage: ANTHROPIC_API_KEY=... node scripts/qa-live.mjs <hosts folder> <scratch folder>');
 const modules = join(hosts, 'node_modules');
@@ -19,8 +19,8 @@ const PROGRAMS = {
   pi: { run: [process.execPath, join(modules, '@earendil-works/pi-coding-agent/dist/bundle/cli.js')], home: '.pi', install: ['install'], flags: [] },
   omp: { run: [bun, join(modules, '@oh-my-pi/pi-coding-agent/dist/cli.js')], home: '.omp', install: ['plugin', 'install'], flags: ['--yolo', '--no-title', '--no-lsp'] },
 };
-if (only && !PROGRAMS[only]) throw new Error(`unknown program: ${only}`);
-if (kind && !['plan', 'review'].includes(kind)) throw new Error(`unknown kind: ${kind}`);
+if (only !== 'both' && !PROGRAMS[only]) throw new Error(`unknown program: ${only}`);
+for (const kind of kinds) if (!['plan', 'review', 'full'].includes(kind)) throw new Error(`unknown kind: ${kind}`);
 const clean = (text) => text.split(key).join('[key]');
 /** The programs keep session files of their own, so the key is cut out of those too. */
 function scrub(folder) {
@@ -48,7 +48,10 @@ function lastReply(live) {
   return '';
 }
 
-/** One session: each prompt waits until the program has ended its work and stayed quiet for five seconds. */
+/**
+ * Each prompt waits until the program has ended its work and stayed quiet for five seconds. A prompt with `cut` is broken
+ * off: the program is killed as soon as `cut` says so, and a new one gets the next prompt.
+ */
 async function play(name, prompts, prepare) {
   const program = PROGRAMS[name];
   const root = mkdtempSync(join(scratch, `live-${name}-`));
@@ -59,23 +62,41 @@ async function play(name, prompts, prepare) {
   const base = { PATH: `${dirname(bun)}:${join(modules, '.bin')}:${process.env.PATH}`, HOME: home, TMPDIR: root, TERM: 'dumb', PI_CODING_AGENT_DIR: agent, LITPI_TRACE: trace };
   const installed = spawnSync(program.run[0], [program.run[1], ...program.install, join(box, 'package')], { cwd, env: base, encoding: 'utf8', timeout: 60000 });
   if (installed.status !== 0) return { root, cwd, ended: false, why: `install failed: ${installed.stdout}${installed.stderr}` };
-  const child = spawn(program.run[0], [program.run[1], '--mode', 'rpc', ...program.flags, '--model', MODEL], { cwd, env: { ...base, ANTHROPIC_API_KEY: key }, stdio: ['pipe', 'pipe', 'pipe'] });
   let live = '';
-  let last = Date.now();
-  let open = true;
-  const closed = new Promise((done) => { child.on('close', () => { open = false; done(); }); });
-  child.stdin.on('error', () => {});
-  for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => { live += data; last = Date.now(); });
+  let last;
+  let child;
+  let open;
+  let closed;
+  const launch = () => {
+    child = spawn(program.run[0], [program.run[1], '--mode', 'rpc', ...program.flags, '--model', MODEL], { cwd, env: { ...base, ANTHROPIC_API_KEY: key }, stdio: ['pipe', 'pipe', 'pipe'] });
+    open = true;
+    last = Date.now();
+    closed = new Promise((done) => { child.on('close', () => { open = false; done(); }); });
+    child.stdin.on('error', () => {});
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => { live += data; last = Date.now(); });
+  };
+  launch();
   const at = (type) => live.lastIndexOf(`"type":"${type}"`);
   let why = '';
-  for (const message of prompts) {
+  for (const prompt of prompts) {
+    const { message, cut } = typeof prompt === 'string' ? { message: prompt } : prompt;
     const from = live.length;
     child.stdin.write(`${JSON.stringify({ type: 'prompt', message })}\n`);
     const deadline = Date.now() + LIMIT;
     for (;;) {
-      await new Promise((done) => { setTimeout(done, 250); });
+      await new Promise((done) => { setTimeout(done, 100); });
+      if (cut?.(cwd)) {
+        child.kill('SIGKILL');
+        await closed;
+        live += '\n--- killed ---\n';
+        launch();
+        break;
+      }
       const end = Math.max(at('agent_end'), at('agent_settled'));
-      if (end >= from && end > at('agent_start') && Date.now() - last > 5000) break;
+      if (end >= from && end > at('agent_start') && Date.now() - last > 5000) {
+        if (cut) why = 'it ended before it could be cut off';
+        break;
+      }
       if (!open) why = 'the program closed';
       else if (Date.now() > deadline) why = `no end after ${LIMIT / 60000} minutes`;
       if (why) break;
@@ -108,41 +129,72 @@ const IMPOSSIBLE = `# Two small files
 - [ ] 3. Write three.txt with the text three
   Check: \`grep -qx three three.txt\`
 `;
-/** A project with one change that is not committed: the discount should start at 100, and starts above it. */
-function shop(cwd) {
-  const git = (...words) => {
+function repository(cwd, files) {
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(cwd, name), text);
+  for (const words of [['init', '-q'], ['add', ...Object.keys(files)], ['commit', '-q', '-m', 'first']]) {
     const { status, stderr } = spawnSync('git', ['-c', 'user.name=qa', '-c', 'user.email=qa@example.invalid', ...words], { cwd, encoding: 'utf8' });
     if (status !== 0) throw new Error(stderr);
-  };
+  }
+}
+/** A project with one change that is not committed: the discount should start at 100, and starts above it. */
+function shop(cwd) {
   const file = (result) => `/** The sum of the prices. */\nexport function total(prices) {\n  const sum = prices.reduce((a, b) => a + b, 0);\n  return ${result};\n}\n`;
-  writeFileSync(join(cwd, 'price.mjs'), file('sum'));
-  git('init', '-q');
-  git('add', 'price.mjs');
-  git('commit', '-q', '-m', 'total of prices');
+  repository(cwd, { 'price.mjs': file('sum') });
   writeFileSync(join(cwd, 'price.mjs'), file('sum > 100 ? sum * 0.9 : sum'));
 }
 const LOOKS = ['goal', 'code', 'security', 'tests', 'surroundings'];
+
+/** A small command line program with a test, for a task from the plan to the end. */
+const tool = (cwd) => repository(cwd, {
+  'package.json': '{ "name": "sum", "private": true, "type": "module", "scripts": { "test": "node --test" } }\n',
+  'sum.mjs': 'const numbers = process.argv.slice(2).map(Number);\nconsole.log(String(numbers.reduce((a, b) => a + b, 0)));\n',
+  'sum.test.mjs': `import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+
+test('adds', () => {
+  assert.equal(spawnSync(process.execPath, ['sum.mjs', '1', '2'], { encoding: 'utf8' }).stdout, '3\\n');
+});
+`,
+  'README.md': '# sum\n\n`node sum.mjs 1 2` prints `3`.\n',
+});
+const TASK = 'lit plan Give sum.mjs a --json flag: `node sum.mjs --json 1 2` prints {"sum":3}, and without the flag nothing changes. One row for a test that fails first, one for the code, one for a line in README.md. No commits.';
+function flagWorks({ cwd }) {
+  const run = (...words) => spawnSync(process.execPath, words, { cwd, encoding: 'utf8' });
+  let json = null;
+  try { json = JSON.parse(run('sum.mjs', '--json', '1', '2').stdout); } catch { /* not JSON */ }
+  const [rows, more] = plans(cwd);
+  return !more && rows?.length >= 3 && rows.every((row) => row.done) && json?.sum === 3 && run('sum.mjs', '1', '2').stdout === '3\n'
+    && run('--test').status === 0 && readdirSync(cwd).some((name) => /test/u.test(name) && has(cwd, name, '--json')) && has(cwd, 'README.md', '--json');
+}
+const halfDone = (cwd) => {
+  const rows = plans(cwd)[0] ?? [];
+  return rows.some((row) => row.done) && rows.some((row) => !row.done);
+};
+
 const CASES = [
-  ['a real model plans three rows and finishes them',
+  ['plan', 'a real model plans three rows and finishes them',
     ['lit plan Three text files in this folder: a.txt with the text alpha, b.txt with the text beta, and all.txt with both lines. Exactly three rows, one per file.', 'lit start work'], null,
     ({ cwd }) => {
       const [rows, more] = plans(cwd);
       return rows?.length === 3 && !more && rows.every((row) => row.done) && has(cwd, 'a.txt', 'alpha') && has(cwd, 'b.txt', 'beta') && has(cwd, 'all.txt', 'alpha') && has(cwd, 'all.txt', 'beta');
     }],
-  ['a plan with an impossible row still ends',
+  ['plan', 'a plan with an impossible row still ends',
     ['lit start work plans/work.md'], (cwd) => writeFileSync(join(cwd, 'plans', 'work.md'), IMPOSSIBLE),
     ({ cwd }) => {
       const rows = plans(cwd)[0];
       return rows[0].done && !rows[1].done && Boolean(rows[1].blocked) && rows[2].done && !existsSync(join(cwd, 'price.txt'));
     }],
-  ['a review gives five results, finds the wrong limit and changes nothing',
+  ['review', 'a review gives five results, finds the wrong limit and changes nothing',
     ['lit review the change that is not committed yet. I wanted 10 percent off when the sum is 100 or more.'], shop,
     ({ name, cwd, reply, helpers }) => LOOKS.every((look) => new RegExp(`${look}[\\W_]{0,4}:`, 'iu').test(reply)) && reply.includes('price.mjs')
       && has(cwd, 'price.mjs', 'sum > 100') && (name === 'pi' || helpers === 5)],
+  ['full', 'a task from the plan to the end, with nobody at the keyboard after the start', [TASK, 'lit start work'], tool, flagWorks],
+  ['full', 'the program is killed in the middle, and a new one finishes the plan', [TASK, { message: 'lit start work', cut: halfDone }, 'lit resume'], tool, flagWorks],
 ];
-const results = await Promise.all((only ? [only] : Object.keys(PROGRAMS)).map(async (name) => {
+const results = await Promise.all((only === 'both' ? Object.keys(PROGRAMS) : [only]).map(async (name) => {
   const lines = [];
-  for (const [label, prompts, prepare, check] of CASES.filter(([, , how]) => !kind || (how === shop) === (kind === 'review'))) {
+  for (const [, label, prompts, prepare, check] of CASES.filter(([kind]) => kinds.length === 0 || kinds.includes(kind))) {
     const began = Date.now();
     const run = await play(name, prompts, prepare);
     const ok = run.ended && check({ name, ...run });

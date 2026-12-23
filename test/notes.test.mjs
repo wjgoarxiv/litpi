@@ -72,6 +72,13 @@ test('a damaged note is ignored with one line and the plan still counts', async 
   assert.equal(said.length, 1);
   assert.match(said[0], /^LitPi: HANDOFF\.md was ignored[^\n]*$/u);
 });
+test('a new session says nothing about a HANDOFF.md of another kind', async () => {
+  const { open, said } = setup({ note: '# Our release handoff' });
+  const one = open('s1');
+  await one.begin();
+  assert.equal(await one.ask('hello'), null);
+  assert.deepEqual(said, []);
+});
 test('a new session is told about the note once, and lit resume brings the row back', async () => {
   const { open } = setup({ note: NOTE });
   await open('s1').ask('lit start work');

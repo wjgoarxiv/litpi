@@ -5,8 +5,8 @@ import { createCore } from '../lib/core.mjs';
 import { connectOmp } from '../lib/omp.mjs';
 import { connectPi } from '../lib/pi.mjs';
 
-const ctx = { cwd: '/work' };
-function host(connect, parts) {
+function host(connect, parts, extra = {}) {
+  const ctx = { cwd: '/work', ...extra };
   const handlers = {};
   const sent = [];
   connect({ on: (name, handler) => { handlers[name] = handler; }, sendMessage: (...message) => sent.push(message) }, createCore(parts, null));
@@ -46,6 +46,23 @@ for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
     await fire('session_compact');
     assert.deepEqual(fire.sent, [[{ customType: 'litpi', content: 'row 2', display: false }, { deliverAs: 'steer' }]]);
   });
+  test(`${name}: what the core sends later starts a turn, and a turn without a prompt is no error`, async () => {
+    const fire = host(connect, {
+      prompt: ({ send, screen }) => { send(`screen ${screen}`); return { handled: true }; },
+      agentStart: ({ prompt }) => prompt.trim() || null,
+    }, { hasUI: false });
+    await fire('input', { text: 'x' });
+    assert.deepEqual(fire.sent, [[{ customType: 'litpi', content: 'screen false', display: false }, { triggerTurn: true }]]);
+    assert.equal(await fire('before_agent_start', {}), undefined);
+  });
+  test(`${name}: a word typed while the agent works is still read`, async () => {
+    const parts = { agentStart: ({ prompt }) => (prompt === 'lit go' ? 'context' : null) };
+    const text = async (idle, event) => (await host(connect, parts, { isIdle: () => idle })('input', event))?.text;
+    assert.equal(await text(false, { text: 'lit go' }), 'lit go\n\ncontext');
+    assert.equal(await text(false, { text: 'hello' }), undefined);
+    assert.equal(await text(false, { text: 'lit go', source: 'extension' }), undefined);
+    assert.equal(await text(true, { text: 'lit go' }), undefined);
+  });
 }
 
 const parts = {
@@ -69,7 +86,7 @@ test('oh-my-pi: prompt and stop answers have its shapes, and a switched session 
   assert.deepEqual(await fire('input', { text: 'end' }), { handled: true });
   assert.deepEqual(await fire('input', { text: 'change' }), { text: 'changed' });
   assert.equal(await fire('input', { text: 'other' }), undefined);
-  assert.deepEqual(await fire('session_stop'), { continue: true, additionalContext: 'go on' });
+  assert.deepEqual(await fire('session_stop'), { decision: 'block', reason: 'go on' });
   assert.equal(await host(connectOmp, {})('session_stop'), undefined);
   await fire('session_switch');
   await fire('session_branch');

@@ -22,7 +22,13 @@ function setup(plans = { 'a.md': PLAN }) {
     const event = { cwd, session, say: (text) => said.push(text) };
     return {
       ask: (prompt) => parts.agentStart({ prompt, ...event }),
-      type: (text, source = 'interactive') => parts.prompt({ text, source, ...event }),
+      /** What the program gets; approved steps run on their own, so for them it is what the agent is sent afterwards. */
+      type: async (text, source = 'interactive', screen = true) => {
+        let sent;
+        const answer = await parts.prompt({ text, source, screen, send: (content) => { sent = content; }, ...event });
+        await answer?.work;
+        return sent ? { text: sent } : answer?.work ? { handled: true } : answer;
+      },
       bash: (command) => parts.toolCall({ tool: 'bash', input: { command }, ...event }),
       stop: () => parts.stop(event),
       begin: () => parts.sessionStart(event),
@@ -30,7 +36,7 @@ function setup(plans = { 'a.md': PLAN }) {
   };
   const path = join(cwd, 'plans', 'a.md');
   return {
-    cwd, ran, said, open, path,
+    cwd, home, ran, said, open, path,
     change: (from, to) => writeFileSync(path, readFileSync(path, 'utf8').replace(from, to)),
     run: () => readState(stateDir(cwd, home)).run,
   };
@@ -38,7 +44,7 @@ function setup(plans = { 'a.md': PLAN }) {
 
 test('rows: ticks, reasons, code blocks and stray lines', () => {
   const text = `${PLAN}  IMPOSSIBLE: no such file\n\n## Notes\n  BLOCKED: belongs to no row\n\`\`\`\n- [ ] 9. an example\n\`\`\`\n  - [ ] indented, no row\n`;
-  assert.deepEqual(readRows(text), [
+  assert.deepEqual(readRows(text).map(({ at, ...row }) => (assert.ok(text.split('\n')[at].endsWith(row.title)), row)), [
     { title: '1. First', done: true, blocked: null },
     { title: '2. Second', done: false, blocked: null },
     { title: '3. Third', done: false, blocked: 'IMPOSSIBLE: no such file' },
@@ -47,10 +53,80 @@ test('rows: ticks, reasons, code blocks and stray lines', () => {
 });
 test('skipping a row keeps its other lines and drops its BLOCKED line', () => {
   const text = PLAN.replace('  Check', '  BLOCKED: waits\n  Check');
-  assert.deepEqual(readRows(skipRow(text).text)[1], { title: '2. Second', done: false, blocked: 'IMPOSSIBLE: skipped by the user' });
+  assert.deepEqual(readRows(skipRow(text).text)[1], { at: 3, title: '2. Second', done: false, blocked: 'IMPOSSIBLE: skipped by the user' });
   assert.match(skipRow(text).text, /Check: `true`\n- \[ \] 3/u);
   assert.equal(skipRow(text, 3).title, '3. Third');
   assert.equal(skipRow(text, 1), null);
+});
+test('a code block ends at its own mark, and skipping finds the row itself', () => {
+  const block = '~~~\n```\n- [ ] 1. Same\n~~~\n````\n```\n- [ ] 1. Same\n````\n';
+  assert.deepEqual(readRows(block), []);
+  const text = `${block}- [x] 1. Same\n- [ ] 1. Same\n\n  BLOCKED: waits\n- [ ] 2. Next\n`;
+  assert.equal(skipRow(text).text, `${block}- [x] 1. Same\n- [ ] 1. Same\n  IMPOSSIBLE: skipped by the user\n\n- [ ] 2. Next\n`);
+});
+test('a plan without a row to do is not started, and one that lost its rows is not finished', async () => {
+  for (const text of ['* [ ] 1. A\n', '- [x] 1. A\n', '# Goal\n']) {
+    const { open, run } = setup({ 'a.md': text });
+    assert.match(await open().ask('lit start work plans/a.md'), /nothing was started.*no row left/u);
+    assert.equal(run(), undefined);
+  }
+  const { open, path, run, said } = setup({ 'my plan.md': PLAN, 'a.md': PLAN });
+  const { ask, stop, type } = open();
+  assert.match(await ask('lit start work "plans/my plan.md"'), /plans\/my plan\.md/u);
+  await type('lit cancel');
+  await ask('lit start work plans/a.md');
+  writeFileSync(path, '');
+  assert.equal(await stop(), null);
+  assert.equal(run().status, 'paused');
+  assert.match(said.at(-1), /no readable row/u);
+});
+test('a run whose last rows wait for the user says so', async () => {
+  const { open, change, said, run } = setup();
+  const { ask, stop } = open();
+  await ask('lit start work');
+  change('2. Second', '2. Second\n  BLOCKED: needs a key');
+  change('- [ ] 3', '- [x] 3');
+  assert.equal(await stop(), null);
+  assert.equal(run().status, 'paused');
+  assert.match(said.at(-1), /2\. Second\n\s+BLOCKED: needs a key\n.*lit resume/u);
+});
+test('an answer can name one step, and only the user at the program can give it', async () => {
+  const { open, ran, run, said } = setup();
+  const { ask, bash, type } = open();
+  await ask('lit start work');
+  for (const branch of ['one', 'two', 'three']) await bash(`git push origin ${branch}`);
+  await type('lit approve'); // shows the list
+  for (const word of ['lit approve x', 'lit deny', 'lit cancel']) assert.match((await type(word, 'interactive', false)).text, /Nothing was settled/u);
+  assert.deepEqual(ran, []);
+  assert.match((await type('lit approve x 2')).text, /Step 2 ran once/u);
+  assert.deepEqual(ran.map(([command]) => command), ['git push origin two']);
+  await type('lit deny 3');
+  assert.deepEqual(run().steps.map((step) => step.status), ['parked', 'done', 'denied']);
+  await open('s2').type('lit deny');
+  assert.match(said.at(-1), /goes on in this session now/u);
+});
+test('a script that turned into something the check lets pass is still shown again', async () => {
+  const { cwd, open, ran } = setup();
+  const { ask, bash, type } = open();
+  writeFileSync(join(cwd, 'ship.sh'), 'git push\n');
+  await ask('lit start work');
+  await bash('sh ship.sh');
+  await type('lit approve x');
+  writeFileSync(join(cwd, 'ship.sh'), 'echo other\n');
+  assert.match((await type('lit approve x')).text, /did not run: a file it uses changed/u);
+  assert.deepEqual(ran, []);
+});
+test('a damaged record stops every command until lit cancel moves it away', async () => {
+  const { cwd, home, open, run, said } = setup();
+  const { ask, bash, type } = open();
+  await ask('lit start work');
+  writeFileSync(join(stateDir(cwd, home), '999.json'), '{');
+  await assert.rejects(bash('ls'), /damaged/u);
+  assert.deepEqual(await type('lit approve x'), { handled: true });
+  assert.match(said.at(-1), /lit cancel/u);
+  assert.deepEqual(await type('lit cancel'), { handled: true });
+  assert.equal(run(), undefined);
+  assert.equal(await bash('ls'), null);
 });
 test('a lit word names its skill, and naming one starts nothing', async () => {
   const { said, open, run } = setup();

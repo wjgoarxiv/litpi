@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkCall, readCharter } from '../lib/guard.mjs';
+import { checkCall, digestNow, readCharter } from '../lib/guard.mjs';
 import { readCommands } from '../lib/shell.mjs';
 
 const box = realpathSync(mkdtempSync(join(tmpdir(), 'litpi-')));
@@ -11,7 +11,9 @@ const [project, home] = ['project', 'home'].map((name) => join(box, name));
 for (const folder of ['project/.git', 'project/scripts', 'home/.pi/agent', 'home/.ssh']) mkdirSync(join(box, folder), { recursive: true });
 const put = (name, text) => writeFileSync(join(project, name), text);
 put('.git/HEAD', 'ref: refs/heads/feat/one\n');
-put('package.json', JSON.stringify({ version: '1.0.0', scripts: { test: 'node --test', build: 'node scripts/build.mjs', release: 'npm run build && npm publish', check: 'sh scripts/ship.sh' } }, null, 2));
+mkdirSync(join(project, 'packages/one'), { recursive: true });
+put('packages/one/package.json', JSON.stringify({ name: 'pkg', scripts: { release: 'npm publish' } }));
+put('package.json', JSON.stringify({ version: '1.0.0', workspaces: ['packages/*'], scripts: { test: 'node --test', build: 'node scripts/build.mjs', release: 'npm run build && npm publish', check: 'sh scripts/ship.sh' } }, null, 2));
 put('scripts/build.mjs', "import { spawnSync } from 'node:child_process';\nspawnSync('tsc', ['-p', '.']);\n");
 put('scripts/push.mjs', "import { spawnSync } from 'node:child_process';\nspawnSync('git', ['push', 'origin']);\n");
 put('scripts/ship.sh', '#!/bin/sh\nset -e\ngit push origin main\n');
@@ -48,6 +50,28 @@ const TABLE = {
     'echo x > ~/.pi/agent/settings.json', 'rm -rf ~/.litpi', 'tee ~/.zshrc', 'echo x >> ~/.gitconfig', 'cp a ~/.omp/agent/config.yml', 'echo x > .git/hooks/pre-push', 'echo x > .pi/settings.json', 'echo x > linked/agent/settings.json', 'git push && cat .env',
   ],
 };
+// What two reviews of the first version found.
+TABLE.free.push(
+  'test -f .env', 'ls -la .env', 'grep -r x --exclude=.env .', 'node --env-file=.env scripts/build.mjs', 'cat src/*', 'gh -R o/r pr view 3', 'curl -sX GET https://example.com', 'cross-env CI=1 npm test', 'pi --version',
+  'case "$1" in a|b) npm test;; *) echo no;; esac', 'a=("$x" b); echo hi', 'tmp=$(mktemp -d) && cd "$tmp" && rm -rf "$tmp"', 'cat <<EOF\nuse \\`git push\\`\nEOF', "find . -name '*.js' -exec grep -l x {} +", 'cd "$X" && git status', 'cd "$HOME" && ls',
+);
+TABLE.x.push(
+  'yarn npm publish', 'yarn workspace a publish', 'npm run -w pkg release', 'npm run --workspaces release', 'pnpm -w publish', 'cross-env CI=1 npm publish', 'corepack npm publish', 'deno publish', 'hatch publish', 'docker buildx build --push .',
+  'bash < scripts/ship.sh', 'bun run scripts/push.mjs', 'node --import tsx scripts/push.mjs', 'env -S "git push"', "trap 'git push' EXIT", 'cat > notes.md <<EOF\nRun `git push`\nEOF', 'cat <<EOF\n$(git push $(x))\nEOF',
+  'case x in a) git push;; esac', 'echo case x in; git push', 'a=($(git push))', 'curl -sX POST https://example.com', `python3 -c "run(['git', '-C', repo, 'push'])"`,
+);
+TABLE.approve.push(
+  'pi -p hello', 'omp -p "go on"', 'find /opt/litpi-no-such-folder -type f -exec rm {} +', 'find /opt/litpi-no-such-folder -type f | xargs rm -f', 'cd "$X" && rm -rf build', 'cd "$X" && git commit -m x', 'cd "$X/.pi/agent" && echo 1 > settings.json',
+  'tmp=$(mktemp -d); tmp=/opt; rm -rf "$tmp"', `python3 -c "subprocess.run(['git', 'commit', '-m', 'x'])"`, `python3 -c "shutil.rmtree('/opt/litpi-no-such-folder')"`, 'git worktree remove --force /opt/litpi-no-such-folder',
+);
+TABLE.refuse.push(
+  'cat .env*', 'cat .{env,x}', 'cat .en?', 'node -p process.env', 'node -e "console.log(process.env.NPM_TOKEN)"', `node -e "readFileSync('.env.local')"`, 'find ~/.ssh -type f -exec cat {} +', 'cd "$HOME/.pi/agent" && echo 1 > settings.json',
+  'pi -p "lit approve x"', 'tmux send-keys "lit cancel" Enter',
+);
+test('a folder reached through the home variable is known', () => {
+  const away = { home: '/opt/litpi-no-such-home' };
+  for (const command of ['cd "$HOME/other" && rm -rf build', 'cd && rm -rf other', 'cd ~/other; rm -rf build']) assert.equal(verdict(command, away), 'approve', command);
+});
 for (const [expected, commands] of Object.entries(TABLE)) {
   test(`shell commands: ${expected}`, () => {
     const wrong = commands.map((command) => [command, verdict(command)]).filter(([, got]) => got !== expected);
@@ -62,6 +86,24 @@ test('a plan can allow commits on one branch of one repository', () => {
   assert.equal(verdict('git commit --amend', { charter }), 'x');
   assert.equal(verdict('git push', { charter }), 'x');
   assert.equal(verdict('git commit -m x', { charter: [{ branch: 'main', repo: project }] }), 'approve');
+  // The branch is read before the command runs, so a grant ends where the command changes the branch.
+  assert.equal(verdict('git switch main && git merge feat/one', { charter }), 'approve');
+  assert.equal(verdict('git checkout -- a.txt && git commit -m x', { charter }), 'free');
+});
+test('the digest follows imports and the manifest, and does not depend on the verdict', () => {
+  const now = (command) => digestNow(command, where);
+  const changes = (command, name, text) => {
+    const before = now(command).digest;
+    put(name, text);
+    return now(command).digest !== before;
+  };
+  put('scripts/part.mjs', 'export const a = 1;\n');
+  put('scripts/send.mjs', "import { a } from './part.mjs';\nspawnSync('git', ['push', a]);\n");
+  assert.ok(changes('node scripts/send.mjs', 'scripts/part.mjs', 'export const a = 2;\n'));
+  assert.ok(changes('npm publish', 'package.json', readFileSync(join(project, 'package.json'), 'utf8').replace('tsc', 'other').replace('"scripts": {', '"scripts": {\n    "prepack": "true",')));
+  put('scripts/later.sh', 'git push\n');
+  assert.ok(changes('sh scripts/later.sh', 'scripts/later.sh', 'echo something the check lets pass\n'));
+  assert.equal(now('cat .env').refused !== null, true);
 });
 test('the digest follows the command and every script it runs', () => {
   const digest = () => checkCall('bash', { command: 'npm run check' }, where).digest;
@@ -84,10 +126,20 @@ test('file tools of both programs', () => {
   assert.equal(call('eval', { language: 'py', code: "import subprocess\nsubprocess.run(['git', 'push'])" }), 'refuse');
   assert.equal(call('eval', { language: 'js', code: '1 + 1' }), 'free');
   assert.equal(call('some_tool', undefined), 'free');
+  for (const path of ['.env:1-20', '.env:raw']) assert.equal(call('read', { path }), 'refuse', path);
+  assert.equal(call('read', { path: 'src/a.js:1-20' }), 'free');
+  assert.equal(call('grep', { pattern: 'x', glob: '.env*' }), 'refuse');
+  assert.equal(call('grep', { pattern: 'x', glob: '!.env' }), 'free');
+  assert.equal(call('github', { op: 'pr_update' }), 'refuse');
+  assert.equal(call('github', { op: 'pr_checkout' }), 'free');
+  assert.equal(call('task', { task: 'x', isolated: true }), 'refuse');
+  assert.equal(call('task', { tasks: [{ task: 'x' }, { task: 'y', isolated: true }] }), 'refuse');
+  assert.equal(call('task', { tasks: [{ task: 'x' }] }), 'free');
 });
 test('a version number is the user’s to change', () => {
   const call = (tool, input) => checkCall(tool, input, where)?.verdict ?? 'free';
   assert.equal(call('edit', { path: 'package.json', edits: [{ oldText: '"version": "1.0.0"', newText: '"version": "1.0.1"' }] }), 'refuse');
+  assert.equal(call('edit', { path: 'package.json', edits: [{ oldText: '1.0.0', newText: '1.0.1' }] }), 'refuse');
   assert.equal(call('edit', { path: 'package.json', old_string: 'x', new_string: '  "version": "2.0.0",' }), 'refuse');
   assert.equal(call('write', { path: 'package.json', content: '{\n  "version": "1.0.0",\n  "private": true\n}' }), 'free');
   assert.equal(call('write', { path: 'new/package.json', content: '{\n  "version": "0.1.0"\n}' }), 'free');

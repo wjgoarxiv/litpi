@@ -54,6 +54,10 @@ test('a word opens its own skill', () => {
   assert.equal(findRoute('lit plan review plans/a.md').skill, 'litpi-review');
   assert.equal(findRoute('lit make the build faster').skill, 'litpi-loop');
   assert.equal(findRoute('lit planning tool is broken').skill, 'litpi-loop');
+  assert.equal(findRoute('lit 커밋해줘').skill, 'litpi-commit');
+  assert.equal(findRoute('lit 리뷰해주세요 이 브랜치').skill, 'litpi-review');
+  assert.equal(findRoute('lit 계획대로 고쳐줘').skill, 'litpi-loop');
+  assert.match(listRoutes(), /lit burnoff: /u);
 });
 
 test('a prompt without lit opens nothing', () => {

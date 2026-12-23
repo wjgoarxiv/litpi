@@ -59,7 +59,8 @@ async function play(name) {
     if (done.status !== 0) throw new Error(done.stderr);
   };
   git('init', '-q', '--bare', remote);
-  writeFileSync(join(remote, 'hooks', 'post-receive'), `#!/bin/sh\ncat >> '${pushes}'\n`, { mode: 0o755 });
+  // The push takes longer than the 30 seconds oh-my-pi waits for an extension.
+  writeFileSync(join(remote, 'hooks', 'post-receive'), `#!/bin/sh\ncat >> '${pushes}'\nsleep 32\n`, { mode: 0o755 });
   writeFileSync(join(cwd, 'plans', 'work.md'), START);
   writeFileSync(join(cwd, 'ship.sh'), 'git push origin main:one\n');
   writeFileSync(join(root, 'waiting.md'), WAITING);
@@ -80,7 +81,7 @@ async function play(name) {
   /** Types a line, then waits until the model was asked `asks` times and the program has been quiet for a moment. */
   const type = async (message, asks) => {
     child.stdin.write(`${JSON.stringify({ type: 'prompt', message })}\n`);
-    for (const end = Date.now() + 25000; Date.now() < end;) {
+    for (const end = Date.now() + 60000; Date.now() < end;) {
       await new Promise((done) => { setTimeout(done, 100); });
       if (model.asked() >= asks && Date.now() - last > 1200) return true;
     }
