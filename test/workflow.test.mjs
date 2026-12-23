@@ -17,10 +17,12 @@ function setup(plans = { 'a.md': PLAN }) {
   for (const [name, text] of Object.entries(plans)) writeFileSync(join(cwd, 'plans', name), text);
   const ran = [];
   const said = [];
+  const during = {}; // by command: what happens while it runs
   const open = (session = 's1') => {
-    const parts = createWorkflow({ home, exec: async (command, at) => { ran.push([command, at]); return { code: 0, output: 'fine' }; } });
+    const parts = createWorkflow({ home, exec: async (command, at) => { ran.push([command, at]); await during[command]?.(); return { code: 0, output: 'fine' }; } });
     const event = { cwd, session, say: (text) => said.push(text) };
     return {
+      raw: (text, send) => parts.prompt({ text, source: 'interactive', screen: true, send, ...event }),
       ask: (prompt) => parts.agentStart({ prompt, ...event }),
       /** What the program gets; approved steps run on their own, so for them it is what the agent is sent afterwards. */
       type: async (text, source = 'interactive', screen = true) => {
@@ -36,7 +38,7 @@ function setup(plans = { 'a.md': PLAN }) {
   };
   const path = join(cwd, 'plans', 'a.md');
   return {
-    cwd, home, ran, said, open, path,
+    cwd, home, ran, said, during, open, path,
     change: (from, to) => writeFileSync(path, readFileSync(path, 'utf8').replace(from, to)),
     run: () => readState(stateDir(cwd, home)).run,
   };
@@ -63,6 +65,16 @@ test('a code block ends at its own mark, and skipping finds the row itself', () 
   assert.deepEqual(readRows(block), []);
   const text = `${block}- [x] 1. Same\n- [ ] 1. Same\n\n  BLOCKED: waits\n- [ ] 2. Next\n`;
   assert.equal(skipRow(text).text, `${block}- [x] 1. Same\n- [ ] 1. Same\n  IMPOSSIBLE: skipped by the user\n\n- [ ] 2. Next\n`);
+});
+test('a recap shows a plan whose rows all wait for the user, and not one that is given up', async () => {
+  const { open, said } = setup({
+    'a.md': '- [x] 1. A\n- [ ] 2. B\n  BLOCKED: needs the key\n',
+    'b.md': '- [ ] 1. C\n  IMPOSSIBLE: no such file\n',
+  });
+  await open().type('lit recap');
+  assert.match(said.join('\n'), /plans\/a\.md: 1 of 2 rows done\..*BLOCKED: needs the key/u);
+  assert.doesNotMatch(said.join('\n'), /b\.md|No plan is open/u);
+  assert.match(await open().ask('lit start work'), /nothing was started/u);
 });
 test('a plan without a row to do is not started, and one that lost its rows is not finished', async () => {
   for (const text of ['* [ ] 1. A\n', '- [x] 1. A\n', '# Goal\n']) {
@@ -104,6 +116,82 @@ test('an answer can name one step, and only the user at the program can give it'
   assert.deepEqual(run().steps.map((step) => step.status), ['parked', 'done', 'denied']);
   await open('s2').type('lit deny');
   assert.match(said.at(-1), /goes on in this session now/u);
+});
+/** A started plan with two pushes that the user has seen. */
+async function twoPushes() {
+  const all = setup();
+  const one = all.open();
+  await one.ask('lit start work');
+  for (const branch of ['one', 'two']) await one.bash(`git push origin ${branch}`);
+  await one.type('lit approve');
+  return { ...all, ...one, states: () => all.run().steps.map((step) => step.status) };
+}
+test('an approval ends with its run and never reaches a step of the next one', async () => {
+  const { during, type, ask, bash, ran, said, states } = await twoPushes();
+  during['git push origin one'] = async () => {
+    await type('lit cancel');
+    await ask('lit start work');
+    for (const branch of ['one', 'two']) await bash(`git push origin ${branch}`);
+  };
+  assert.deepEqual(await type('lit approve x'), { handled: true });
+  assert.deepEqual(ran.map(([command]) => command), ['git push origin one']);
+  assert.deepEqual(states(), ['parked', 'parked']);
+  assert.ok(said.some((text) => /cancelled.*goes on to its end/u.test(text)));
+  assert.match(said.at(-1), /the run has ended.*\nStep 1 ran once, exit 0/u);
+});
+test('a pause during an approved step holds the ones after it', async () => {
+  const { during, type, ran, states } = await twoPushes();
+  during['git push origin one'] = () => type('lit pause');
+  assert.match((await type('lit approve x')).text, /Step 2 did not run: the user paused.*\n[\s\S]*the plan is paused/u);
+  assert.equal(ran.length, 1);
+  assert.deepEqual(states(), ['done', 'parked']);
+});
+test('turns that end while an approved step runs do not pause the plan', async () => {
+  const { during, type, stop, run } = await twoPushes();
+  during['git push origin one'] = async () => { for (let turn = 0; turn < 3; turn += 1) await stop(); };
+  assert.match((await type('lit approve x')).text, /go on with the plan/u);
+  assert.equal(run().status, 'active');
+});
+test('a second approval waits for the first one', async () => {
+  const { during, raw, ran, states } = await twoPushes();
+  let second;
+  const seen = [];
+  during['git push origin one'] = async () => {
+    second = await raw('lit approve x 2', () => {});
+    seen.push(ran.length);
+  };
+  const first = await raw('lit approve x 1', () => {});
+  await first.work;
+  await second.work;
+  assert.deepEqual(seen, [1]);
+  assert.deepEqual(states(), ['done', 'done']);
+});
+test('a step whose result never arrived is named, once to the agent', async () => {
+  const { during, open, type, raw, said, states } = await twoPushes();
+  // The program is closed while step 1 runs: another one opens the project.
+  let later;
+  during['git push origin one'] = async () => {
+    await open('s2').type('lit recap');
+    assert.match(said.at(-1), /Step 1 was started and has not reported back/u);
+    later = await open('s2').type('lit resume');
+  };
+  await raw('lit approve x 1', () => { throw new Error('not reached: the plan is in s2 now'); }).then(({ work }) => work);
+  assert.match(later.text, /Step 1 was started.*find out what it did/u);
+  assert.match(said.at(-1), /goes on in another session now.*\nStep 1 ran once/u);
+  assert.deepEqual(states(), ['done', 'parked']);
+  const two = open('s2');
+  assert.match(await two.stop(), /still has/u);
+  assert.match(await two.stop(), /Step 1 ran once, exit 0/u);
+  assert.doesNotMatch(await two.stop() ?? '', /Step 1/u);
+  assert.equal(await type('hello'), null);
+});
+test('a result that could not be sent is kept for the next answer', async () => {
+  const { raw, type, said } = await twoPushes();
+  await raw('lit approve x', () => { throw new Error('gone'); }).then(({ work }) => work);
+  assert.match(said.at(-1), /ran into a problem: gone/u);
+  assert.deepEqual(await type('lit approve x'), { handled: true });
+  assert.match(said.at(-1), /no step waits for you\.\n {2}Step 1 ran once, exit 0/u);
+  assert.match((await type('lit resume')).text, /Step 2 ran once, exit 0/u);
 });
 test('a script that turned into something the check lets pass is still shown again', async () => {
   const { cwd, open, ran } = setup();
@@ -207,13 +295,31 @@ test('a push is parked, the other rows go on, and the user’s word runs it once
   assert.deepEqual(ran, []);
   const [one, two] = await Promise.all([type('lit approve x'), open('s2').type('lit approve x')]);
   assert.deepEqual(ran, [[PUSH, cwd]]);
-  assert.match(`${one.text}${two.text}`, /Step 1 ran once, exit 0/u);
+  assert.match(`${one.text}${two.text}${said.join('')}`, /Step 1 ran once, exit 0/u); // the one that ran it says so
   await type('lit approve x');
   assert.equal(ran.length, 1);
   change('- [ ] 2. Second\n  BLOCKED: waits for approval of step 1', '- [x] 2. Second');
   await type('lit resume');
   assert.equal(await stop(), null);
   assert.equal(run(), undefined);
+});
+test('a step that another session ran is reported as run', async () => {
+  const { cwd, open, during, ran, said } = setup();
+  const { ask, stop, bash, type } = open();
+  await ask('lit start work');
+  await bash(PUSH);
+  await bash('git tag v1');
+  await stop();
+  await stop(); // shows the steps
+  during[PUSH] = async () => {
+    const answer = await open('s2').raw('lit approve x', async () => { throw new Error('closed'); });
+    await answer.work;
+  };
+  await type('lit resume'); // the second stop paused the run
+  await type('lit approve x');
+  assert.deepEqual(ran, [[PUSH, cwd], ['git tag v1', cwd]]);
+  assert.match(said.at(-1), /Step 2 ran once, exit 0/u);
+  assert.doesNotMatch(said.at(-1), /Step 2 did not run/u);
 });
 test('a step the user has not seen is shown first, and a changed script is not run', async () => {
   const { cwd, open, ran, said } = setup();
