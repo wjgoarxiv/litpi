@@ -10,18 +10,18 @@ inside the project, `git add`, `status`, `diff`, `log`, `fetch`, `worktree`, and
 **Parked, answered by `lit approve`.** The user can undo these, or they stay on this computer.
 - A commit (also merge, cherry-pick, revert, pull, am) that the charter does not cover.
 - `git remote add` or `set-url`, a change of a repository setting, `git checkout -f`, `git restore .`: they throw
-  changes away or move the repository.
+  changes away or move the repository. `git restore --staged` passes.
 - Deleting or moving something outside the project and the system temp folder, or the project folder itself.
 - A global install such as `npm install -g`. Starting another `pi` or `omp` (`--version`, `--help` and `list` pass).
 - A command LitPi cannot read: a variable or `$(...)` as the program, the script, the folder to delete or the text
   of `sh -c`; text piped into a shell; scripts that call scripts more than six deep; a script that the same command
-  downloads or generates first.
+  downloads or generates first, or that comes with a repository it clones from a server or a branch it switches to.
 
 **Parked, answered by `lit approve x`.** These reach other people, or cannot be undone.
 - `git push` (a `--dry-run` passes), `git tag` that makes or removes a tag, `git reset --hard` or to another commit
   (`git reset -- <file>` passes), `rebase`, `clean`, `gc`, `branch -D`, `checkout -B`, `switch -C`, `stash drop`,
   `commit --amend`, a change by `git config --global`.
-- `npm`, `pnpm`, `yarn`, `bun` or `cargo publish`; `npm version <x>`; `twine upload`; `docker push`; release tools
+- `npm`, `pnpm`, `yarn`, `bun` or `cargo publish`; `npm version <x>` and `npm pkg set version=<x>`; `twine upload`; `docker push`; release tools
   such as `semantic-release` or `goreleaser` (a `--dry-run` passes); `make release`, `make publish`, `make deploy`.
 - `gh` that creates or changes something, and `gh api` with a method other than GET.
 - `sudo`, `ssh`, `scp`, `rsync` to another computer, `curl` or `wget` that sends data to a server that is not local.

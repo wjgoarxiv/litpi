@@ -19,9 +19,9 @@ function setup(plans = { 'a.md': PLAN }) {
   const ran = [];
   const said = [];
   const during = {}; // by command: what happens while it runs
-  const open = (session = 's1') => {
+  const open = (session = 's1', more = {}) => {
     const parts = createWorkflow({ home, exec: async (command, at) => { ran.push([command, at]); await during[command]?.(); return { code: 0, output: 'fine' }; } });
-    const event = { cwd, session, say: (text) => said.push(text) };
+    const event = { cwd, session, say: (text) => said.push(text), ...more };
     return {
       raw: (text, send) => parts.prompt({ text, source: 'interactive', screen: true, send, ...event }),
       ask: (prompt) => parts.agentStart({ prompt, ...event }),
@@ -435,6 +435,20 @@ test('deny, skip-row, pause and cancel', async () => {
   assert.equal(run(), undefined);
   assert.equal(await bash(PUSH), null);
   assert.equal(await type('lit approve this idea'), null);
+});
+test('a step that was listed without a screen is shown before it can be approved', async () => {
+  const { open, ran, said } = setup();
+  const quiet = open('s1', { screen: false });
+  await quiet.ask('lit start work');
+  await quiet.bash(PUSH);
+  await quiet.stop();
+  await quiet.stop(); // lists what waits
+  const { type } = open();
+  await type('lit approve x');
+  assert.deepEqual(ran, []);
+  assert.match(said.at(-1), /git push/u);
+  await type('lit approve x');
+  assert.equal(ran.length, 1);
 });
 test('another session is guarded, is told about the plan and can take it over', async () => {
   const { open, said } = setup();
