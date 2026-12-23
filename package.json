@@ -5,15 +5,20 @@
   "description": "Plan, build, check and hand off work in pi and oh-my-pi.",
   "keywords": ["pi-package"],
   "type": "module",
+  "bin": { "litpi": "bin/litpi.mjs" },
   "engines": { "node": ">=22.19.0" },
   "pi": {
     "extensions": ["./extensions/litpi.ts"],
     "skills": ["./skills"]
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "check:version": "node scripts/check-version.mjs",
+    "scan:legacy-tokens": "node scripts/scan-tokens.mjs",
+    "check:pack": "node scripts/check-pack.mjs",
+    "check": "npm test && npm run check:version && npm run scan:legacy-tokens && npm run check:pack"
   },
-  "files": ["agents", "extensions", "lib", "skills"],
+  "files": ["agents", "bin", "extensions", "lib", "skills", "CHANGELOG.md", "README_ko-KR.md"],
   "license": "MIT",
   "author": "LitPi contributors"
 }
