@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -145,6 +146,72 @@ test('a pause during an approved step holds the ones after it', async () => {
   assert.match((await type('lit approve x')).text, /Step 2 did not run: the user paused.*\n[\s\S]*the plan is paused/u);
   assert.equal(ran.length, 1);
   assert.deepEqual(states(), ['done', 'parked']);
+});
+test('a step is not run when another program settles it while its start is being saved', async () => {
+  const changes = {
+    deny: (state) => { state.run.steps[0].status = 'denied'; },
+    pause: (state) => { state.run.status = 'paused'; },
+    cancel: (state) => { delete state.run; },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    const { cwd, home, raw, ran } = await twoPushes();
+    const real = fs.linkSync;
+    let first = true;
+    // The other program makes the next numbered file right before this one does.
+    fs.linkSync = (from, to) => {
+      const { saves, state } = JSON.parse(readFileSync(from, 'utf8'));
+      if (first && state.run?.steps[0].status === 'running') {
+        first = false;
+        const before = readState(stateDir(cwd, home));
+        change(before);
+        writeFileSync(to, JSON.stringify({ saves: [...saves.slice(0, -1), 'other'], state: before }));
+      }
+      real(from, to);
+    };
+    syncBuiltinESMExports();
+    try {
+      const { work } = await raw('lit approve x 1', () => {});
+      await work;
+    } finally {
+      fs.linkSync = real;
+      syncBuiltinESMExports();
+    }
+    assert.equal(first, false, name);
+    assert.deepEqual(ran, [], name);
+  }
+});
+test('a pause takes the approval back for the steps that did not start', async () => {
+  const { during, type, ran, states } = await twoPushes();
+  during['git push origin one'] = async () => {
+    await type('lit pause');
+    await type('lit resume');
+  };
+  await type('lit approve x');
+  assert.deepEqual(ran.map(([command]) => command), ['git push origin one']);
+  assert.deepEqual(states(), ['done', 'parked']);
+});
+test('a second answer for a step that ran says that it ran', async () => {
+  const { during, raw, ran } = await twoPushes();
+  let second;
+  let told;
+  during['git push origin one'] = async () => { second = await raw('lit approve x', (text) => { told = text; }); };
+  const first = await raw('lit approve x', () => {});
+  await first.work;
+  await second.work;
+  assert.equal(ran.length, 2);
+  assert.match(told, /Step 2 ran once, exit 0/u);
+  assert.doesNotMatch(told, /did not run/u);
+});
+test('a result stays untold, and a step unseen, when the session is closed', async () => {
+  const { open, cwd, home, run, during } = await twoPushes();
+  let closed = false;
+  const parts = createWorkflow({ home, exec: async () => { closed = true; return { code: 0, output: '' }; } });
+  const { work } = await parts.prompt({ text: 'lit approve x 1', source: 'interactive', screen: true, cwd, session: 's1', send: () => {}, say: () => { if (closed) throw new Error('closed'); } });
+  await work;
+  assert.deepEqual(during, {});
+  assert.equal(run().steps[0].status, 'done');
+  assert.equal(run().steps[0].told, false);
+  assert.match((await open('s2').type('lit resume')).text, /Step 1 ran once, exit 0/u);
 });
 test('turns that end while an approved step runs do not pause the plan', async () => {
   const { during, type, stop, run } = await twoPushes();

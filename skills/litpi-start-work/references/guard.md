@@ -14,11 +14,13 @@ inside the project, `git add`, `status`, `diff`, `log`, `fetch`, `worktree`, and
 - Deleting or moving something outside the project and the system temp folder, or the project folder itself.
 - A global install such as `npm install -g`. Starting another `pi` or `omp` (`--version`, `--help` and `list` pass).
 - A command LitPi cannot read: a variable or `$(...)` as the program, the script, the folder to delete or the text
-  of `sh -c`; text piped into a shell; scripts that call scripts more than six deep.
+  of `sh -c`; text piped into a shell; scripts that call scripts more than six deep; a script that the same command
+  downloads or generates first.
 
 **Parked, answered by `lit approve x`.** These reach other people, or cannot be undone.
-- `git push` (a `--dry-run` passes), `git tag` that makes or removes a tag, `git reset --hard`, `rebase`, `clean`,
-  `gc`, `branch -D`, `stash drop`, `commit --amend`, `git config --global`.
+- `git push` (a `--dry-run` passes), `git tag` that makes or removes a tag, `git reset --hard` or to another commit
+  (`git reset -- <file>` passes), `rebase`, `clean`, `gc`, `branch -D`, `checkout -B`, `switch -C`, `stash drop`,
+  `commit --amend`, a change by `git config --global`.
 - `npm`, `pnpm`, `yarn`, `bun` or `cargo publish`; `npm version <x>`; `twine upload`; `docker push`; release tools
   such as `semantic-release` or `goreleaser` (a `--dry-run` passes); `make release`, `make publish`, `make deploy`.
 - `gh` that creates or changes something, and `gh api` with a method other than GET.
@@ -42,8 +44,8 @@ inside the project, `git add`, `status`, `diff`, `log`, `fetch`, `worktree`, and
 
 - Plain commands joined by `&&`, `;` or `|`, with literal paths. A variable that stands for a program, a folder or a
   file to delete is held, so write that part out as separate calls.
-- Run a script as `node scripts/x.mjs`, with the script inside the project. LitPi reads the script and what it
-  imports.
+- Run a script as `node scripts/x.mjs`, with the script inside the project. LitPi reads the script and
+  the project files it imports.
 - Leave a file alone that a parked step uses, until the user answers. LitPi compares the files with what the user
   was shown: a step whose file changed is not run, and it waits again.
 - Do not `cd` into a folder held in a variable; what follows, a commit or an install, is then held too. Use
