@@ -10,15 +10,17 @@
 | news | what happened when | copies of one agency's text count as one source |
 | a maker's own page | features, prices | praise; comparisons with others |
 | a blog or a forum | how it feels to use, tricks | one person's case; the date |
+| official statistics, a regulator's data | sizes, rates, counts | the definition and the year; press releases round |
+| a vendor's benchmark | what the vendor can show off | who chose the test; ask for the method and a rerun |
 | a page without author, date or source | a hint of where to look | do not cite it |
 
-**Same root.** Five pages that give the same number often have it from one place. Find that place. If nobody names it, the
-number has no source.
+**Same root.** Five pages that give the same number often have it from one place. Find that place; if nobody names it,
+the number has no source. Example: four articles say "40% of users churn in month one". Three link to a market blog; the
+blog cites a "2019 survey" without a link. That is one claim with one weak root, and it goes into the answer as
+"reported, no traceable source".
 
-**Dates.** Ask for each claim whether it can have changed since the page was written: prices, versions, people in office,
-limits of a service. Give the date with the claim.
-
-**Numbers.** Write the unit, the base ("of what?"), the year and the method. A percentage without its base says nothing.
+**Dates and numbers.** Ask for each claim whether it can have changed since the page was written (prices, versions,
+people in office, limits of a service), and give the date with it. Units, bases and arithmetic: `claims.md`.
 
 **Quotes.** Copy exactly and short, with the link. Do not put your own summary in quotation marks.
 
