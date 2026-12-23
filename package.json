@@ -13,7 +13,7 @@
   "scripts": {
     "test": "node --test"
   },
-  "files": ["extensions", "lib", "skills"],
+  "files": ["agents", "extensions", "lib", "skills"],
   "license": "MIT",
   "author": "LitPi contributors"
 }

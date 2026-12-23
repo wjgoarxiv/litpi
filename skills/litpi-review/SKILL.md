@@ -17,7 +17,9 @@ ticked row and no change: review the plan. Neither: ask which one. Say in the fi
    not committed), and the whole of each changed file, not only the changed lines. Look at another branch in a separate
    worktree; do not switch the user's branch.
 2. Go through the five looks in `references/lanes.md`, one after another: goal, code, security, tests, surroundings. If
-   you have a `task` tool, give each look to its own read-only helper, with the text of that look and the diff.
+   you have a `task` tool, start five `litpi-reviewer` helpers in one call, one per look. A helper knows nothing of this
+   session: give it the name of its look, the absolute path of `references/lanes.md`, what the user wanted, and how to
+   see the change (the diff command, or the file you saved a long diff in).
 3. Prove each finding: a command that shows it, or the exact input and the lines it passes through. Drop what you
    cannot prove, or list it as a question.
 4. Run the project's tests, and use the changed thing once yourself.
@@ -35,6 +37,9 @@ Worst first. For each finding: `file:line`, what goes wrong and with which input
 - **Must fix**: wrong result, lost data, security hole, or the goal is not met.
 - **Should fix**: will cause trouble soon.
 - **Small**: at most three of these.
+
+Then one line per look, all five, also in a review you did alone: `goal: pass`, `code: 2 findings`, `security: pass`,
+`tests: not finished, <why>`, `surroundings: pass`. Ask a helper that gave no result once; then do that look yourself.
 
 End with one line: pass, fail, or not finished because of what was missing. "Pass" needs all five looks. With no
 findings, say so and name what you did not check. Do not fill the list with matters of taste.
