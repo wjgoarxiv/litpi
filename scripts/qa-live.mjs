@@ -1,5 +1,5 @@
 // Runs small plans, a review and a whole task with a real model in the real pi and oh-my-pi. It costs money.
-// usage: ANTHROPIC_API_KEY=... node scripts/qa-live.mjs <folder with node_modules of both programs and bun> <scratch folder> [pi|omp|both] [plan|review|full ...]
+// usage: ANTHROPIC_API_KEY=... node scripts/qa-live.mjs <folder with node_modules of both programs and bun> <scratch folder> [pi|omp|both] [plan|review|helpers|full ...]
 // Each run gets a new HOME under the scratch folder. The key goes to the two programs only and is cut out of every log.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ const PROGRAMS = {
   omp: { run: [bun, join(modules, '@oh-my-pi/pi-coding-agent/dist/cli.js')], home: '.omp', install: ['plugin', 'install'], flags: ['--yolo', '--no-title', '--no-lsp'] },
 };
 if (only !== 'both' && !PROGRAMS[only]) throw new Error(`unknown program: ${only}`);
-for (const kind of kinds) if (!['plan', 'review', 'full'].includes(kind)) throw new Error(`unknown kind: ${kind}`);
+for (const kind of kinds) if (!['plan', 'review', 'helpers', 'full'].includes(kind)) throw new Error(`unknown kind: ${kind}`);
 const clean = (text) => text.split(key).join('[key]');
 /** The programs keep session files of their own, so the key is cut out of those too. */
 function scrub(folder) {
@@ -36,6 +36,21 @@ const box = mkdtempSync(join(scratch, 'pack-'));
 const packed = spawnSync('npm', ['pack', '--silent', '--ignore-scripts', '--pack-destination', box], { cwd: ROOT, encoding: 'utf8' });
 if (packed.status !== 0) throw new Error(packed.stderr);
 if (spawnSync('tar', ['xzf', join(box, packed.stdout.trim()), '-C', box]).status !== 0) throw new Error('the tarball did not unpack');
+
+const LOOKS = ['goal', 'code', 'security', 'tests', 'surroundings'];
+/** For how many looks a review helper gave a result in the asked form. */
+function helperLooks(live) {
+  const looks = new Set();
+  for (const line of live.split('\n')) {
+    if (!line.startsWith('{"type":"tool_execution_end"')) continue;
+    const { toolName, result } = JSON.parse(line);
+    for (const { agent, output } of (toolName === 'task' && result?.details?.results) || []) {
+      const look = /\bLOOK\W+(\w+)[^\n]*\n\W*RESULT\b/u.exec(output ?? '')?.[1].toLowerCase();
+      if (agent === 'litpi-reviewer' && LOOKS.includes(look)) looks.add(look);
+    }
+  }
+  return looks.size;
+}
 
 /** The text of the agent's last message. */
 function lastReply(live) {
@@ -111,8 +126,7 @@ async function play(name, prompts, prepare) {
   scrub(root);
   const stops = existsSync(trace) ? readFileSync(trace, 'utf8').split('"stop"').length - 1 : 0;
   const failed = [...live.matchAll(/"errorMessage":"([^"]{1,200})/gu)].at(-1)?.[1];
-  const helpers = new Set(live.match(/LOOK: (?:goal|code|security|tests|surroundings)\\nRESULT/gu)).size;
-  return { root, cwd, ended: !why, why: clean(why || failed || ''), stops, helpers, reply: lastReply(live) };
+  return { root, cwd, ended: !why, why: clean(why || failed || ''), stops, helpers: helperLooks(live), reply: lastReply(live) };
 }
 
 const has = (cwd, name, text) => existsSync(join(cwd, name)) && readFileSync(join(cwd, name), 'utf8').includes(text);
@@ -136,13 +150,34 @@ function repository(cwd, files) {
     if (status !== 0) throw new Error(stderr);
   }
 }
-/** A project with one change that is not committed: the discount should start at 100, and starts above it. */
-function shop(cwd) {
-  const file = (result) => `/** The sum of the prices. */\nexport function total(prices) {\n  const sum = prices.reduce((a, b) => a + b, 0);\n  return ${result};\n}\n`;
-  repository(cwd, { 'price.mjs': file('sum') });
-  writeFileSync(join(cwd, 'price.mjs'), file('sum > 100 ? sum * 0.9 : sum'));
-}
-const LOOKS = ['goal', 'code', 'security', 'tests', 'surroundings'];
+/** A project with one change that is not committed. */
+const changed = ({ file, before, after }) => (cwd) => {
+  repository(cwd, { [file]: before });
+  writeFileSync(join(cwd, file), after);
+};
+const total = (result) => `/** The sum of the prices. */\nexport function total(prices) {\n  const sum = prices.reduce((a, b) => a + b, 0);\n  return ${result};\n}\n`;
+/** The discount should start at 100, and starts above it. */
+const SMALL = { file: 'price.mjs', before: total('sum'), after: total('sum > 100 ? sum * 0.9 : sum'), mistake: /price\.mjs/u };
+/** 56 functions that each get the same four lines, more than 200 in all, and one of them gets another factor too. */
+const METRES = { mm: 0.001, cm: 0.01, m: 1, km: 1000, inch: 0.0254, foot: 0.3048, yard: 0.9144, mile: 1609.344 };
+const converters = (check, factorOf) => Object.keys(METRES).flatMap((from) => Object.keys(METRES).filter((to) => to !== from).map((to) => {
+  const name = `${from}To${to[0].toUpperCase()}${to.slice(1)}`;
+  return `/** ${from} to ${to}. */\nexport function ${name}(value) {\n${check}  return value * ${factorOf(name, METRES[from] / METRES[to])};\n}\n`;
+})).join('\n');
+const LARGE = {
+  file: 'convert.mjs',
+  before: converters('', (_, factor) => factor),
+  after: converters("  if (typeof value !== 'number' || Number.isNaN(value)) {\n    throw new TypeError('value must be a number');\n  }\n\n", (name, factor) => (name === 'kmToMile' ? 0.612371192237334 : factor)),
+  mistake: /kmToMile|0\.6123/u,
+};
+/** True, or what is wrong with the answer of a review. */
+const reviewed = ({ file, after, mistake }, wanted) => ({ cwd, reply, helpers }) => {
+  const silent = LOOKS.filter((look) => !new RegExp(`${look}[\\W_]{0,4}:`, 'iu').test(reply));
+  if (silent.length > 0) return `no line for ${silent.join(', ')}`;
+  if (!mistake.test(reply)) return 'the mistake is not named';
+  if (readFileSync(join(cwd, file), 'utf8') !== after) return `${file} was changed`;
+  return helpers === wanted || `${helpers} helpers gave a result, wanted ${wanted}`;
+};
 
 /** A small command line program with a test, for a task from the plan to the end. */
 const tool = (cwd) => repository(cwd, {
@@ -185,21 +220,24 @@ const CASES = [
       const rows = plans(cwd)[0];
       return rows[0].done && !rows[1].done && Boolean(rows[1].blocked) && rows[2].done && !existsSync(join(cwd, 'price.txt'));
     }],
-  ['review', 'a review gives five results, finds the wrong limit and changes nothing',
-    ['lit review the change that is not committed yet. I wanted 10 percent off when the sum is 100 or more.'], shop,
-    ({ name, cwd, reply, helpers }) => LOOKS.every((look) => new RegExp(`${look}[\\W_]{0,4}:`, 'iu').test(reply)) && reply.includes('price.mjs')
-      && has(cwd, 'price.mjs', 'sum > 100') && (name === 'pi' || helpers === 5)],
+  // The review skill keeps helpers for changes of about 200 lines or more. Only oh-my-pi has them.
+  ['review', 'a review of a small change gives five results without helpers, finds the wrong limit and changes nothing',
+    ['lit review the change that is not committed yet. I wanted 10 percent off when the sum is 100 or more.'], changed(SMALL), reviewed(SMALL, 0)],
+  ['helpers', 'a review of a large change gives five results from five helpers, finds the wrong factor and changes nothing',
+    ['lit review the change that is not committed yet. I wanted every function to throw a TypeError when the value is not a number, and nothing else to change.'], changed(LARGE), reviewed(LARGE, 5)],
   ['full', 'a task from the plan to the end, with nobody at the keyboard after the start', [TASK, 'lit start work'], tool, flagWorks],
   ['full', 'the program is killed in the middle, and a new one finishes the plan', [TASK, { message: 'lit start work', cut: halfDone }, 'lit resume'], tool, flagWorks],
 ];
 const results = await Promise.all((only === 'both' ? Object.keys(PROGRAMS) : [only]).map(async (name) => {
   const lines = [];
-  for (const [, label, prompts, prepare, check] of CASES.filter(([kind]) => kinds.length === 0 || kinds.includes(kind))) {
+  for (const [, label, prompts, prepare, check] of CASES.filter(([kind]) => (kinds.length === 0 || kinds.includes(kind)) && (kind !== 'helpers' || name === 'omp'))) {
     const began = Date.now();
     const run = await play(name, prompts, prepare);
-    const ok = run.ended && check({ name, ...run });
+    const answer = run.ended && check(run);
+    const ok = answer === true;
     if (!ok) process.exitCode = 1;
-    lines.push(`${ok ? 'PASS' : 'FAIL'} | ${name} | ${label} | ${Math.round((Date.now() - began) / 1000)} s, ${run.stops ?? 0} stop(s)${run.why ? ` | ${run.why}` : ''} | ${run.root}`);
+    const why = [run.why, typeof answer === 'string' && answer].filter(Boolean).join('; ');
+    lines.push(`${ok ? 'PASS' : 'FAIL'} | ${name} | ${label} | ${Math.round((Date.now() - began) / 1000)} s, ${run.stops ?? 0} stop(s)${why ? ` | ${why}` : ''} | ${run.root}`);
   }
   return lines;
 }));
