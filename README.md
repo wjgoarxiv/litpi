@@ -62,8 +62,8 @@ changes nothing in the plan, LitPi pauses the run, so it cannot go round in circ
 While a plan runs, LitPi reads each command before it runs.
 
 - Ordinary work passes: editing files, running tests, reading the git history.
-- Pushes, releases, tags, commits the plan did not announce, deletions outside the project, and starting another agent
-  wait for you.
+- Pushes, releases, tags, commits the plan did not announce, deletions outside the project and the temp folder,
+  and starting another pi or oh-my-pi wait for you.
 - Files with secrets, and the settings of pi and oh-my-pi, are refused.
 
 | You type | What happens |
@@ -80,7 +80,8 @@ An approved step runs once, in the background, and the agent goes on when it is 
 you saw it, it waits for you again. These answers count only when you type them in the program itself.
 
 The guard reads commands. It is a safety net for an agent that means well, and a program built to hide what it does can
-get past it. Without a running plan it does nothing, and it never holds a command you type yourself.
+get past it. Of other agent programs it sees only the command that starts them, not what they do. Without a running plan
+it does nothing, and it never holds a command you type yourself.
 
 ## Other words
 
@@ -100,8 +101,9 @@ the change, then the proof. These words do one particular job:
 `lit help` lists all of them. A prompt without `lit` runs as usual. When one of these jobs fits it well, LitPi tells the
 agent about the matching instructions, once per session.
 
-The two programs differ in one place. For `lit review`, oh-my-pi starts five helpers side by side. pi has no helpers, so
-the agent takes the five looks one after another.
+The main difference between the two programs is helpers, which only oh-my-pi has. There, `lit review` gives a change of
+about 200 lines or more to five helpers side by side. A smaller change, and every review in pi, gets the five looks one
+after another.
 
 Decks, Word and Excel files, figures and films come from a separate collection,
 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). When you ask for one, the agent says what it would add
