@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { cells, drawCard, looksOf, moves } from '../lib/card.mjs';
 import { createCore } from '../lib/core.mjs';
 import { connectOmp } from '../lib/omp.mjs';
 import { connectPi } from '../lib/pi.mjs';
@@ -19,39 +20,108 @@ function setup() {
     ask: (prompt, session = 's1') => parts.agentStart({ prompt, ...event(session) }),
     type: (text) => parts.prompt({ text, source: 'interactive', ...event('s1') }),
     bash: (command) => parts.toolCall({ tool: 'bash', input: { command }, ...event('s1') }),
-    line: (percent = 41.6, session = 's1') => parts.status({ percent, ...event(session) }),
+    facts: (session = 's1') => parts.status(event(session)),
   };
 }
 
-test('the line shows the plan, the row, the word and the context, and nothing when nothing is in use', async () => {
-  const { ask, line, type, bash } = setup();
+test('the facts name the plan, the next row, the word and what waits, and no run when none is open', async () => {
+  const { ask, facts, type, bash } = setup();
   await ask('hello');
-  assert.equal(await line(), null);
+  assert.deepEqual(await facts(), { run: null, word: null });
   await ask('lit debug the crash');
-  assert.equal(await line(), 'LitPi: lit debug | context 42%');
-  assert.equal(await line(null), 'LitPi: lit debug');
+  assert.deepEqual(await facts(), { run: null, word: 'debug' });
   await ask('lit start work');
-  assert.equal(await line(), 'LitPi: a 1/3 | now 2. Second | lit start work | context 42%');
-  assert.equal(await line(null, 's2'), 'LitPi: a 1/3 open | now 2. Second');
+  const run = { name: 'a', done: 1, total: 3, next: '2. Second', waiting: 0, waitsForX: false, mine: true, paused: false };
+  assert.deepEqual(await facts(), { word: 'start work', run });
+  assert.deepEqual(await facts('s2'), { word: null, run: { ...run, mine: false } });
   await bash('git push origin main');
   await type('lit pause');
-  assert.equal(await line(null), 'LitPi: a 1/3 paused | 1 waiting for you | now 2. Second | lit start work');
+  assert.deepEqual(await facts(), { word: 'start work', run: { ...run, waiting: 1, waitsForX: true, paused: true } });
   await type('lit cancel');
-  assert.equal(await line(null), 'LitPi: lit start work');
+  assert.deepEqual(await facts(), { run: null, word: 'start work' });
 });
-test('a long or odd title cannot spoil the line', async () => {
-  const { ask, line, path } = setup();
-  await ask('lit start work');
-  writeFileSync(path, `- [ ] 1. \u001b[31m${'가나다라'.repeat(30)}\n`);
-  const text = await line(null);
-  assert.ok(text.length < 90, text);
-  assert.doesNotMatch(text, /\p{Cc}/u);
-  assert.doesNotMatch(text, /\[[#=▉░ ]+\]/u);
+
+const RUN = { name: 'export-json', done: 2, total: 5, next: '3. Describe the flag', waiting: 0, waitsForX: false, mine: true, paused: false };
+const NOW = 1e9;
+const FACTS = {
+  run: RUN, word: 'start work', percent: 42, window: 1e6, model: 'some-model', effort: 'high', version: '0.1.0', working: true, cost: 0.178, branch: 'main',
+  skills: [{ id: 'start-work', now: true }, { id: 'plan', now: false }], tool: { name: 'bash', at: NOW - 12300 }, now: NOW, since: NOW - 60000,
+};
+const IDLE = { run: null, word: null, working: false, skills: [], tool: null };
+const PLAIN = { depth: 0, round: false, motion: false };
+const COLOUR = { depth: 24, round: true, motion: true };
+const draw = (change = {}, width = 110, look = PLAIN) => drawCard({ ...FACTS, ...change }, width, look).join('\n');
+
+test('the card says the state first, and what waits for the user before anything else', () => {
+  assert.match(draw(), /\[🔥 LIT\] · export-json ─+ WORK ● ─╮\n│ plan ✓ ━━ \[work 2\/5\] ━━ done ·.*\n│ └ task 2\/5 ###----- · next ▸ 3\. Describe the flag +- bash · 0:12 │\n│ skills \[start-work\] \[plan\] /u);
+  assert.match(draw(), /ctx 42% ##--- 1m · \$0\.18 · git main · some-model \[high\] · v0\.1\.0 ─+╯$/u);
+  assert.match(draw({ run: { ...RUN, waiting: 2, waitsForX: true, paused: true } }), /YOUR TURN · 2 steps ●[\s\S]*lit approve x runs them · lit deny/u);
+  assert.match(draw({ run: { ...RUN, waiting: 1 } }), /YOUR TURN · 1 step ●[\s\S]*lit approve runs them/u);
+  assert.match(draw({ working: false, run: { ...RUN, paused: true } }), /PAUSED ●[\s\S]*lit resume goes on/u);
+  assert.match(draw({ working: false, run: { ...RUN, mine: false } }), /OPEN PLAN ○[\s\S]*lit resume goes on/u);
+  assert.match(draw(IDLE), /· ready ─+ READY ○ ─╮\n│ ○ PLAN ━━ ○ WORK ━━ ○ REVIEW[\s\S]*type lit <task>/u);
+  assert.match(draw({ ...IDLE, asks: true, route: { skill: 'litpi-plan', word: 'plan' } }), /lit plan ─+ YOUR TURN ●[\s\S]*your answer/u);
+  assert.match(draw({ ...IDLE, planned: 'csv', route: { skill: 'litpi-plan', word: 'plan' } }), /YOUR TURN ●[\s\S]*plan saved: csv · lit start work runs it/u);
+  assert.match(draw({ ...IDLE, finished: { name: 'csv', total: 3, at: 0 } }), /· csv ─+ DONE ✓ ─╮\n│ plan ✓ ━━ work 3\/3 ✓ ━━ done ✓/u);
+  assert.match(draw({ run: null, step: { at: 2 }, route: { skill: 'litpi-loop' } }), /GREEN ● ─╮\n│ PIN ✓ ━━ RED ✓ ━━ \[GREEN\] ━━ VERIFY · ── REVIEW ·/u);
+});
+
+test('each helper has a row with what it does, and a low window shows fewer of them', () => {
+  const helpers = ['goal', 'code', 'tests'].map((name, at) => ({ name, state: ['back', 'running', 'waiting'][at], steps: at === 2 ? 0 : 4, tool: 'grep' }));
+  assert.match(draw({ run: null, helpers }), /└ helpers 1\/3 back[\s\S]*┬ 3 helpers side by side[\s\S]*├─ ✓ goal +━+ back · 4 steps +│[\s\S]*├─ ● code +━+ running · 4 steps · grep[\s\S]*└─ ○ tests +━+ waiting/u);
+  assert.match(draw({ run: null, helpers }, 110, { ...PLAIN, rows: 24 }), /\+1 more/u);
+});
+
+test('a narrow window keeps whole commands, the running tool and every stage', () => {
+  const plan = { ...IDLE, planned: 'a-plan-with-a-long-name', route: { skill: 'litpi-plan', word: 'plan' } };
+  assert.match(draw({}, 52), /done · +- bash 0:12 │\n│ └ task 2\/5 ###----- · next ▸ 3\. Describe/u);
+  assert.match(draw({ tool: { name: 'a_tool_with_a_long_name', at: NOW - 750000 }, run: { ...RUN, done: 10, total: 12 } }, 52), /- a_tool_… [\d:]+ │\n│ └ task 10\/12 #+-+ · next ▸ 3\. Desc/u);
+  assert.match(draw(plan, 52), /└ lit start work runs the saved plan/u);
+  assert.match(draw({ run: { ...RUN, waiting: 2, waitsForX: true } }, 40), /YOUR TURN ●[\s\S]*└ lit approve x · lit deny +│/u);
+  assert.match(draw({ run: null, step: { at: 2 }, route: { skill: 'litpi-loop' } }, 40), /PIN ✓ RED ✓ \[GREEN\] VERIFY REVIEW +│\n│ +- bash 0:12 │/u);
+});
+
+test('the card moves only while something happens, and its words stay where they are', () => {
+  const bare = (text) => text.replace(/\u001b\[[\d;]*m/gu, '');
+  const at = (change, now) => draw({ ...change, now }, 110, COLOUR);
+  assert.notEqual(at({}, NOW), at({}, NOW + 400));
+  assert.equal(bare(at({}, NOW)).split('\n')[1].slice(0, 32), bare(at({}, NOW + 400)).split('\n')[1].slice(0, 32));
+  assert.equal(at(IDLE, NOW), at(IDLE, NOW + 400));
+  assert.equal(moves({ ...FACTS, ...IDLE }), false);
+  assert.equal(moves(FACTS), true);
+  assert.equal(moves({ ...FACTS, ...IDLE, asks: true }), false); // it waited a minute already
+  assert.equal(moves({ ...FACTS, ...IDLE, asks: true, since: NOW }), true);
+  const still = (now) => draw({ now, tool: null, since: now }, 110, { ...COLOUR, motion: false });
+  assert.equal(still(NOW), still(NOW + 400));
+});
+
+test('every line of the card is as wide as the window or 120 cells, and one line is left in a small one', () => {
+  const odd = { ...RUN, name: '긴이름'.repeat(20), next: `3. \u001b[31m👩‍👩‍👧 é ⚠️ ${'가나다라'.repeat(40)}` };
+  for (const run of [RUN, odd, null]) {
+    for (const look of [PLAIN, { depth: 256, round: false, motion: true }, COLOUR]) {
+      for (let width = 1; width < 200; width += 1) {
+        const lines = drawCard({ ...FACTS, run }, width, look).map((line) => line.replace(/\u001b\[[\d;]*m/gu, ''));
+        assert.equal(lines.length, width < 40 ? 1 : 5);
+        for (const line of lines) assert.ok(width < 40 ? cells(line) <= width : cells(line) === Math.min(width, 120), `${width}: ${cells(line)} ${line}`);
+        assert.doesNotMatch(lines.join(''), /\p{Cc}/u);
+      }
+    }
+  }
+  assert.equal(drawCard(FACTS, 120, { ...PLAIN, rows: 15 }).length, 1);
+});
+
+test('the terminal decides about colour and round ends', () => {
+  assert.deepEqual(looksOf({ TERM: 'xterm-256color' }), { depth: 256, round: false, motion: true });
+  assert.deepEqual(looksOf({ COLORTERM: 'truecolor', TERM_PROGRAM: 'ghostty' }), { depth: 24, round: true, motion: true });
+  assert.deepEqual(looksOf({ COLORTERM: 'truecolor', TERM_PROGRAM: 'ghostty', LITPI_HUD_GLYPHS: 'square' }), { depth: 24, round: false, motion: true });
+  assert.deepEqual(looksOf({ COLORTERM: 'truecolor', NO_COLOR: '1', LITPI_HUD_GLYPHS: 'round' }), PLAIN);
+  assert.equal(looksOf({ LITPI_HUD_MOTION: 'off' }).motion, false);
+  assert.doesNotMatch(draw(), /\u001b/u);
 });
 
 for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
-  test(`${name}: the line is drawn at each step, and its failure or a missing screen changes nothing`, async () => {
-    const play = async (ctx, status) => {
+  test(`${name}: the card follows the session, and its failure or a missing screen changes nothing`, async () => {
+    const play = async (ctx, status, seen = () => {}) => {
       const handlers = {};
       connect({
         on: (event, handler) => {
@@ -63,18 +133,39 @@ for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
         registerTool() {},
       }, createCore({ status }, null));
       const answers = [];
-      for (const event of ['session_start', 'input', 'before_agent_start', 'turn_end']) answers.push(await handlers[event]({ text: 'x', prompt: 'x' }, ctx));
+      const call = { toolCallId: '1', toolName: 'bash', args: { command: 'ls' } };
+      for (const [event, more] of [['session_start'], ['input'], ['before_agent_start'], ['turn_start'], ['tool_execution_start', call], ['tool_execution_end', call], ['turn_end'], ['agent_end', { messages: [] }]]) {
+        answers.push(await handlers[event]({ text: 'lit debug x', prompt: 'x', ...more }, ctx));
+        await new Promise((done) => { setImmediate(done); });
+        seen(event);
+      }
       return answers;
     };
-    const drawn = [];
-    const ui = { setStatus: (...line) => drawn.push(line) };
-    const good = await play({ cwd: '/work', ui, getContextUsage: () => ({ percent: 7 }) }, ({ percent }) => `at ${percent}`);
-    assert.deepEqual(drawn, Array(4).fill(['litpi', 'at 7']));
-    drawn.length = 0;
-    await play({ cwd: '/work', ui }, () => null);
-    assert.deepEqual(drawn, Array(4).fill(['litpi', undefined]));
-    assert.deepEqual(await play({ cwd: '/work' }, () => 'x'), good);
-    assert.deepEqual(await play({ cwd: '/work', ui }, () => { throw new Error('broken'); }), good);
+    let made = 0;
+    let view = null;
+    let asked = 0;
+    const ui = { setWidget: (key, make, where) => {
+      made += 1;
+      assert.equal(key, 'litpi');
+      assert.deepEqual(where, { placement: 'aboveEditor' });
+      view = make({ requestRender: () => { asked += 1; } });
+    } };
+    const session = (id) => ({ getSessionId: () => `${name}-${id}`, getBranch: () => [] });
+    const cards = {};
+    const good = await play({ cwd: '/work', ui, sessionManager: session(1), getContextUsage: () => ({ percent: 7.2, contextWindow: 200000 }) }, () => ({ run: null, word: 'debug' }), (event) => { cards[event] = view.render(110).join('\n').replace(/\u001b\[[\d;]*m/gu, ''); });
+    assert.equal(made, 1); // one card that changes, not a new one each time
+    assert.ok(asked >= 8);
+    assert.match(cards.session_start, /READY/u);
+    assert.match(cards.turn_start, /lit debug ─+ PIN ●[\s\S]*thinking · 0:00[\s\S]*debug[\s\S]*7%/u);
+    assert.match(cards.tool_execution_start, /bash · 0:00/u);
+    assert.match(cards.tool_execution_end, /thinking/u);
+    assert.match(cards.agent_end, /READY/u);
+    view.dispose();
+    const before = asked;
+    await play({ cwd: '/work', sessionManager: session(2), ui, hasUI: false }, () => null);
+    assert.deepEqual([made, asked], [1, before]);
+    assert.deepEqual(await play({ cwd: '/work', sessionManager: session(3) }, () => null), good);
+    assert.deepEqual(await play({ cwd: '/work', sessionManager: session(4), ui }, () => { throw new Error('broken'); }), good);
   });
 }
 

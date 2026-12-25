@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { branchOf, costOf, createLive, LOOP } from '../lib/live.mjs';
+
+let id = 0;
+const call = (live, toolName, args, isError = false) => {
+  const event = { toolCallId: String(id += 1), toolName, args, isError };
+  live.start(event);
+  live.over(event);
+};
+const says = (text) => [{ role: 'user', content: 'x' }, { role: 'assistant', content: [{ type: 'text', text }] }];
+
+test('the build loop moves only by calls that show the step', () => {
+  const live = createLive();
+  const step = () => `${LOOP[live.step.at]}${live.step.passed ? ' passed' : ''}`;
+  live.prompt('lit fix the crash');
+  assert.equal(step(), 'PIN');
+  for (const [tool, args, then, failed] of [
+    ['read', { path: 'src/a.js' }, 'PIN'],
+    ['write', { path: 'test/a.test.js' }, 'RED'],
+    ['bash', { command: 'npm test' }, 'RED', true],
+    ['edit', { path: 'src/a.js' }, 'GREEN'],
+    ['edit', { path: 'README.md' }, 'GREEN'],
+    ['bash', { command: 'echo testing' }, 'GREEN'],
+    ['bash', { command: 'cd x && npm test' }, 'VERIFY', true],
+    ['bash', { command: 'node --test test/a.test.js' }, 'VERIFY passed'],
+    ['edit', { path: 'src/b.js' }, 'GREEN'],
+    ['task', { tasks: [{ name: 'code', agent: 'litpi-reviewer' }] }, 'REVIEW'],
+  ]) {
+    call(live, tool, args, failed);
+    assert.equal(step(), then, `${tool} ${JSON.stringify(args)}`);
+  }
+  const other = createLive();
+  other.prompt('lit fix it');
+  call(other, 'edit', { path: 'src/a.js' }, true); // it did not work
+  assert.equal(other.step.at, 0);
+  other.prompt('lit research it');
+  assert.equal(other.step, null);
+});
+
+test('words that answer a run open no skill, and earlier skills stay as chips', () => {
+  const live = createLive();
+  live.prompt('lit plan a page');
+  live.prompt('lit approve x');
+  live.prompt('thanks');
+  assert.equal(live.route.skill, 'litpi-plan');
+  live.prompt('lit start work');
+  call(live, 'read', { path: '/x/skills/litpi-review/SKILL.md' });
+  assert.deepEqual(live.skills, [{ id: 'review', now: true }, { id: 'start-work', now: true }, { id: 'plan', now: false }]);
+});
+
+test('the card knows a question, a saved plan and a finished one', () => {
+  const live = createLive();
+  live.prompt('lit plan a page');
+  live.begin();
+  live.end(says('1. JSON or CSV?\n\nAnswer with numbers.'));
+  assert.equal(live.asks, true);
+  live.prompt('1');
+  assert.equal(live.asks, false);
+  call(live, 'write', { path: 'plans/page.md' });
+  live.end(says('Is it JSON? Yes.\nThe plan is saved.'));
+  assert.deepEqual([live.planned, live.asks], ['page', false]);
+  live.end(says('Shall I go on?'));
+  assert.equal(live.asks, true);
+  const run = { name: 'page', done: 1, total: 2 };
+  live.seen(run);
+  live.seen(null);
+  assert.equal(live.finished, null); // cancelled
+  live.seen({ ...run, done: 2 });
+  live.seen(null);
+  assert.equal(live.finished.total, 2);
+});
+
+test('a session that goes on shows its last skill and an open question', () => {
+  const live = createLive();
+  live.recall(['lit init', null, 'lit plan a page', 'lit now'], 'Which one?');
+  assert.deepEqual([live.route.skill, live.asks, live.step], ['litpi-plan', true, null]);
+  assert.deepEqual(live.skills, [{ id: 'plan', now: false }, { id: 'init', now: false }]);
+});
+
+test('helpers are named at once and followed by what the tool reports', () => {
+  const live = createLive();
+  live.start({ toolCallId: 'h', toolName: 'task', args: { tasks: [{ name: 'code' }, {}] } });
+  const helpers = () => live.tools.get('h').helpers.map(({ name, state, steps }) => `${name} ${state} ${steps}`);
+  assert.deepEqual(helpers(), ['code waiting 0', 'helper 2 waiting 0']);
+  live.update({ toolCallId: 'h', partialResult: { details: { progress: [{ id: 'code', status: 'running', toolCount: 3 }, { id: 'b', status: 'failed', toolCount: 1 }] } } });
+  assert.deepEqual(helpers(), ['code running 3', 'b failed 1']);
+  live.update({ toolCallId: 'h', partialResult: { content: [] } });
+  live.update({ toolCallId: 'gone', partialResult: null });
+  assert.equal(helpers().length, 2);
+});
+
+test('branch and cost come from the files and the answers', () => {
+  const root = mkdtempSync(join(tmpdir(), 'litpi-'));
+  assert.equal(branchOf(root), null);
+  mkdirSync(join(root, 'main/.git/worktrees/w'), { recursive: true });
+  mkdirSync(join(root, 'main/src'));
+  mkdirSync(join(root, 'w'));
+  writeFileSync(join(root, 'main/.git/HEAD'), 'ref: refs/heads/feat/one\n');
+  writeFileSync(join(root, 'main/.git/worktrees/w/HEAD'), '0123456789abcdef\n');
+  writeFileSync(join(root, 'w/.git'), `gitdir: ${join(root, 'main/.git/worktrees/w')}\n`);
+  assert.equal(branchOf(join(root, 'main/src')), 'feat/one');
+  assert.equal(branchOf(join(root, 'w')), '0123456');
+  assert.equal(costOf([{ type: 'message', message: { role: 'assistant', usage: { cost: { total: 0.1 } } } }, { type: 'message', message: { role: 'assistant' } }, { type: 'message', message: { role: 'user' } }, { type: 'compaction' }]), 0.1);
+});

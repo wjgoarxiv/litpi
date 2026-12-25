@@ -47,11 +47,22 @@ lit plan export 명령에 --json 옵션을 넣고 테스트도 써 줘
 lit start work
 ```
 
-화면 맨 아래 줄에 어디까지 왔는지 나옵니다.
+입력 칸 위 카드에 어디까지 왔는지 나옵니다.
 
 ```text
-LitPi: json-flag 2/3 | now 3. Describe the flag in the README | lit start work | context 41%
+╭─ [🔥 LIT] · json-flag ──────────────────────────────────────── WORK ● ─╮
+│ plan ✓ ━━ [work 2/3] ━━ done ·                                         │
+│ └ task 2/3 #####--- · next ▸ 3. Describe the flag        - bash · 0:12 │
+│ skills [start-work] [plan]                                             │
+╰─ ctx 41% ##--- 1m · $0.18 · git main · claude-opus-5-5 · v0.1.0 ───────╯
 ```
+
+카드에는 색이 있고, 일하는 동안 움직입니다. 창이 넓으면 작은 노을도 보입니다. 지금 단계, 돌아가는 도구와 걸린 시간, 리뷰를 돕는
+도우미들, 이 세션에서 쓴 스킬, 컨텍스트, 비용, 브랜치가 나옵니다. 사용자를 기다리는 일이 있으면 테두리가 호박색으로 바뀌고
+`YOUR TURN`이 나옵니다. 계획이 끝나면 초록색이 됩니다. 창이 40칸이나 20줄보다 작으면 한 줄만 나옵니다.
+
+`LITPI_HUD_MOTION=off`는 움직임을 끄고, `NO_COLOR=1`은 색을 빼고, `LITPI_HUD_GLYPHS=square`나 `round`는 이름표 끝 모양을 고릅니다.
+LitPi를 업데이트한 뒤에는 프로그램을 끝내고 다시 켜세요. `/reload`로는 옛 카드가 남습니다.
 
 할 수 없는 단계에는 까닭을 적어 두고 다음 단계로 넘어갑니다. 한 차례가 다 지나도록 계획서에 바뀐 것이 없으면 LitPi가 일을
 멈춥니다. 같은 자리를 맴돌지 않게 하려는 것입니다. `lit resume`을 치면 이어서 합니다.

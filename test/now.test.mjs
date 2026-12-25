@@ -24,12 +24,12 @@ function open(connect, { plans = {}, note, entries = [], at, session = 's1' } = 
   for (const [name, text] of Object.entries(plans)) writeFileSync(join(cwd, 'plans', name), text);
   if (note) writeFileSync(join(cwd, 'HANDOFF.md'), note);
   const said = [];
-  const line = [];
+  let view = null;
   let idle = true;
   const ctx = {
     cwd,
     isIdle: () => idle,
-    ui: { notify: (text) => said.push(text), setStatus: (_name, text) => line.push(text) },
+    ui: { notify: (text) => said.push(text), setWidget: (_name, make) => { view = make({ requestRender() {} }); } },
     sessionManager: { getSessionId: () => session, getBranch: () => entries },
   };
   const handlers = {};
@@ -41,7 +41,8 @@ function open(connect, { plans = {}, note, entries = [], at, session = 's1' } = 
     return answer;
   };
   return {
-    cwd, home, said, line, entries,
+    cwd, home, said, entries,
+    card: () => view.render(110).join('\n'),
     /** What the model gets beside a prompt typed while the agent rests, or null. */
     async ask(text, more = {}) {
       const input = await fire('input', { text, source: 'interactive', ...more });
@@ -139,7 +140,7 @@ for (const [name, connect] of HOSTS) {
     assert.match(text, /plans\/a\.md is running: 1 of 3 rows done, now at "2\. Second"/u);
     assert.match(text, /1 step\(s\) wait.*"lit recap" lists them/u);
     assert.deepEqual(one.files(), before);
-    assert.match(one.line.at(-1), /lit start work$/u);
+    assert.match(one.card(), /task .*1.*\/3/u); // the card still shows the run
     assert.match(await one.stop(), /still has 2 open row/u);
     // The reminder was given and the user stopped the turn. The answer to a question is not a turn without progress.
     await one.ask('내가 뭐하면 돼?');

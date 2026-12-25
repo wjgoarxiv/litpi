@@ -50,6 +50,7 @@ test('a word opens its own skill', () => {
     }
   }
   assert.match(openSkill(findRoute('lit debug the crash')), /litpi-debug\/SKILL\.md/u);
+  assert.match(openSkill(findRoute('lit plan 옵션 추가')), /Answer in the language the user wrote in/u);
   assert.equal(findRoute('litresearch which queue').skill, 'litpi-research');
   assert.equal(findRoute('lit plan review plans/a.md').skill, 'litpi-review');
   assert.equal(findRoute('lit make the build faster').skill, 'litpi-loop');

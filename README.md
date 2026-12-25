@@ -48,11 +48,22 @@ The plan appears in `plans/`. Change it as you like, then start it:
 lit start work
 ```
 
-The line at the bottom of the screen shows where the work stands:
+The card above the input shows where the work stands:
 
 ```text
-LitPi: json-flag 2/3 | now 3. Describe the flag in the README | lit start work | context 41%
+╭─ [🔥 LIT] · json-flag ──────────────────────────────────────── WORK ● ─╮
+│ plan ✓ ━━ [work 2/3] ━━ done ·                                         │
+│ └ task 2/3 #####--- · next ▸ 3. Describe the flag        - bash · 0:12 │
+│ skills [start-work] [plan]                                             │
+╰─ ctx 41% ##--- 1m · $0.18 · git main · claude-opus-5-5 · v0.1.0 ───────╯
 ```
+
+The card is in colour and moves while the agent works; a wide window adds a small sunset. It shows the step, the running tool
+and how long it takes, each helper of a review, the skills this session used, the context, the cost and the branch. Its frame turns
+amber with `YOUR TURN` when something waits for you, and green when a plan is done. A window under 40 columns or 20 rows gets one line.
+
+`LITPI_HUD_MOTION=off` keeps it still, `NO_COLOR=1` takes the colour away, and `LITPI_HUD_GLYPHS=square` or `round` picks the ends of
+the labels. After an update of LitPi, quit the program and start it again; `/reload` keeps the old card.
 
 A step that cannot be done gets its reason written under it, and the work goes on with the next one. If a whole turn
 changes nothing in the plan, LitPi pauses the run, so it cannot go round in circles. `lit resume` goes on.

@@ -1,4 +1,4 @@
-// The status line on the real screens of pi and oh-my-pi, 120 and 80 columns wide, while a plan runs; and a run without a
+// The card on the real screens of pi and oh-my-pi, 120 and 52 columns wide, while a plan runs; and a run without a
 // screen. A local stand-in model ticks one row and then keeps the program waiting until the screen is taken.
 // usage: node scripts/qa-screen.mjs <folder with node_modules of both programs and bun> <scratch folder>
 // Needs tmux. Pictures need Google Chrome; without it there are only the .html files.
@@ -58,7 +58,7 @@ function page(text) {
     }
     return '';
   }).join('');
-  return `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#1a1b26;color:#c0caf5"><pre style="margin:16px;font:14px/18px Menlo,monospace">${body}</pre>`;
+  return `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#1a1b26;color:#c0caf5"><pre style="margin:16px;font:14px/18px 'JetBrainsMono Nerd Font Mono','D2CodingLigature Nerd Font Mono',Menlo,monospace">${body}</pre>`;
 }
 
 async function standIn() {
@@ -127,14 +127,14 @@ async function screen(name, width) {
     writeFileSync(`${file}.html`, page(see('-e')));
     if (existsSync(CHROME)) {
       spawnSync(CHROME, ['--headless=new', '--use-mock-keychain', '--password-store=basic', '--no-first-run', `--user-data-dir=${join(root, 'chrome')}`, '--hide-scrollbars', '--force-device-scale-factor=2',
-        `--window-size=${Math.ceil(width * 8.43) + 40},${28 * 18 + 40}`, `--screenshot=${file}.png`, `file://${file}.html`], { timeout: 20000 });
+        `--window-size=${Math.ceil(width * 8.43) + 40},${34 * 18 + 40}`, `--screenshot=${file}.png`, `file://${file}.html`], { timeout: 20000 });
     }
     shots.push(existsSync(`${file}.png`) ? `${file}.png` : `${file}.html`);
   };
-  const vars = Object.entries({ ...env, TERM: 'screen-256color', COLORTERM: 'truecolor' }).map(([key, value]) => `${key}=${value}`);
+  const vars = Object.entries({ ...env, TERM: 'screen-256color', COLORTERM: 'truecolor', LITPI_HUD_GLYPHS: 'round' }).map(([key, value]) => `${key}=${value}`);
   const checks = [];
   try {
-    const started = tmux('new-session', '-d', '-s', 'one', '-x', String(width), '-y', '28', '-c', cwd, 'env', '-i', ...vars, ...args);
+    const started = tmux('new-session', '-d', '-s', 'one', '-x', String(width), '-y', '34', '-c', cwd, 'env', '-i', ...vars, ...args);
     if (started.status !== 0) throw new Error(`tmux: ${started.stderr}`);
     await settled((text) => text.trim().length > 0, 15000);
     tmux('send-keys', '-t', 'one', '-l', 'lit start work');
@@ -145,12 +145,17 @@ async function screen(name, width) {
     await pause(1000);
     const running = see();
     shoot('running');
-    checks.push(['the running plan is on the screen', /LitPi: signup-page 2\/3 \| now 3\. Show/u.test(running)]);
+    const [one, two] = [see('-e'), (await pause(500), see('-e'))].map((text) => text.split('\n').filter((line) => /signup-page|skills/u.test(line)).join('\n'));
+    checks.push(['the card moves while the plan runs', one !== two]);
+    checks.push(['the running plan is on the screen', /signup-page ─+ WORK ●[\s\S]*task 2\/3[\s\S]*next ▸ 3\. Show/u.test(running)]);
     model.release();
-    await settled((text) => /signup-page 2\/3 paused/u.test(text), 15000);
+    await settled((text) => /PAUSED ●/u.test(text), 15000);
     const paused = see();
     shoot('paused');
-    checks.push(['a paused plan is on the screen', /LitPi: signup-page 2\/3 paused/u.test(paused)]);
+    await pause(20000); // it draws attention to itself for a while, then stands still
+    const [then, later] = [see('-e'), (await pause(600), see('-e'))];
+    checks.push(['a paused card comes to rest', then === later]);
+    checks.push(['a paused plan is on the screen', /signup-page ─+ PAUSED ●[\s\S]*lit resume/u.test(paused)]);
   } finally {
     tmux('kill-server');
     model.close();
@@ -175,7 +180,6 @@ async function noScreen(name) {
 }
 
 const lines = [];
-for (const width of [120, 80]) lines.push(...(await Promise.all(Object.keys(PROGRAMS).map((name) => screen(name, width)))).flat());
-lines.push(...(await Promise.all(Object.keys(PROGRAMS).map(noScreen))).flat());
+lines.push(...(await Promise.all(Object.keys(PROGRAMS).flatMap((name) => [screen(name, 120), screen(name, 52), noScreen(name)]))).flat());
 console.log(lines.join('\n'));
 if (lines.some((line) => line.startsWith('FAIL'))) process.exitCode = 1;
