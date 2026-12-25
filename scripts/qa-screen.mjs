@@ -1,4 +1,4 @@
-// The card on the real screens of pi and oh-my-pi, 120 and 52 columns wide, while a plan runs; and a run without a
+// The card and the status line on the real screens of pi and oh-my-pi, 120 and 52 columns wide, while a plan runs; and a run without a
 // screen. A local stand-in model ticks one row and then keeps the program waiting until the screen is taken.
 // usage: node scripts/qa-screen.mjs <folder with node_modules of both programs and bun> <scratch folder>
 // Needs tmux. Pictures need Google Chrome; without it there are only the .html files.
@@ -20,6 +20,7 @@ const PROGRAMS = {
   omp: { run: [bun, join(modules, '@oh-my-pi/pi-coding-agent/dist/cli.js')], home: '.omp', models: 'models.yml', settings: 'config.yml', flags: ['--yolo', '--no-title', '--no-lsp'] },
 };
 const plan = (second) => `# Signup page\n\n- [x] 1. Write the form\n- [${second}] 2. Check the e-mail address\n- [ ] 3. Show a clear error under each field\n`;
+const LIMITS = Object.fromEntries([['5h', '0.12', 3], ['7d', '0.34', 50]].flatMap(([name, used, hours]) => [[`anthropic-ratelimit-unified-${name}-utilization`, used], [`anthropic-ratelimit-unified-${name}-reset`, String(Math.floor(Date.now() / 1000) + hours * 3600 + 1800)]]));
 const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 mkdirSync(scratch, { recursive: true });
 
@@ -63,6 +64,7 @@ function page(text) {
 
 async function standIn() {
   let asked = 0;
+  let noted = false;
   let release;
   const free = new Promise((done) => { release = done; });
   const server = createServer((request, response) => {
@@ -71,20 +73,21 @@ async function standIn() {
     request.on('end', async () => {
       if (!request.url.endsWith('/chat/completions')) { response.writeHead(404).end(); return; }
       asked += 1;
+      noted ||= body.includes('the user wants a note at 40%');
       const act = asked === 1;
       if (!act) await free;
       const delta = act
         ? { role: 'assistant', tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command: 'cp ../half.md plans/signup-page.md' }) } }] }
         : { role: 'assistant', content: 'That is all for now.' };
       const send = (choice, extra = {}) => response.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'stand-in', choices: [choice], ...extra })}\n\n`);
-      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.writeHead(200, { 'content-type': 'text/event-stream', ...LIMITS });
       send({ index: 0, delta, finish_reason: null });
       send({ index: 0, delta: {}, finish_reason: act ? 'tool_calls' : 'stop' }, { usage: { prompt_tokens: 53000, completion_tokens: 100, total_tokens: 53100 } });
       response.end('data: [DONE]\n\n');
     });
   });
   await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
-  return { url: `http://127.0.0.1:${server.address().port}/v1`, asked: () => asked, release, close: () => { server.closeAllConnections(); server.close(); } };
+  return { url: `http://127.0.0.1:${server.address().port}/v1`, asked: () => asked, noted: () => noted, release, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
 async function setup(name, label) {
@@ -137,9 +140,12 @@ async function screen(name, width) {
     const started = tmux('new-session', '-d', '-s', 'one', '-x', String(width), '-y', '34', '-c', cwd, 'env', '-i', ...vars, ...args);
     if (started.status !== 0) throw new Error(`tmux: ${started.stderr}`);
     await settled((text) => text.trim().length > 0, 15000);
-    tmux('send-keys', '-t', 'one', '-l', 'lit start work');
-    await pause(500);
-    tmux('send-keys', '-t', 'one', 'Enter');
+    for (const words of ['lit handoff auto on 40', 'lit start work']) {
+      tmux('send-keys', '-t', 'one', '-l', words);
+      await pause(500);
+      tmux('send-keys', '-t', 'one', 'Enter');
+      await pause(500);
+    }
     // The wait animation never stands still, so this waits for the second question to the model instead.
     for (const end = Date.now() + 20000; Date.now() < end && model.asked() < 2;) await pause(100);
     await pause(1000);
@@ -148,9 +154,12 @@ async function screen(name, width) {
     const [one, two] = [see('-e'), (await pause(500), see('-e'))].map((text) => text.split('\n').filter((line) => /signup-page|skills/u.test(line)).join('\n'));
     checks.push(['the card moves while the plan runs', one !== two]);
     checks.push(['the running plan is on the screen', /signup-page ─+ WORK ●[\s\S]*task 2\/3[\s\S]*next ▸ 3\. Show/u.test(running)]);
+    checks.push(['the status line has the context, the note and both windows', /ctx .*41%\/128k[\s\S]*handoff@40%[\s\S]*5h .*12% ↻ 3h[\s\S]*1w .*34% ↻ 2d/u.test(running)]);
+    checks.push(['no note before the turn ends', !model.noted()]);
     model.release();
     await settled((text) => /PAUSED ●/u.test(text), 15000);
     const paused = see();
+    checks.push(['the agent was asked for the note at 40%', model.noted()]);
     shoot('paused');
     await pause(20000); // it draws attention to itself for a while, then stands still
     const [then, later] = [see('-e'), (await pause(600), see('-e'))];

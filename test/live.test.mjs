@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { branchOf, costOf, createLive, LOOP } from '../lib/live.mjs';
+import { branchOf, costOf, createLive, gitOf, limitsOf, LOOP } from '../lib/live.mjs';
 
 let id = 0;
 const call = (live, toolName, args, isError = false) => {
@@ -45,6 +46,7 @@ test('words that answer a run open no skill, and earlier skills stay as chips', 
   const live = createLive();
   live.prompt('lit plan a page');
   live.prompt('lit approve x');
+  live.prompt('lit handoff auto on 40');
   live.prompt('thanks');
   assert.equal(live.route.skill, 'litpi-plan');
   live.prompt('lit start work');
@@ -105,4 +107,28 @@ test('branch and cost come from the files and the answers', () => {
   assert.equal(branchOf(join(root, 'main/src')), 'feat/one');
   assert.equal(branchOf(join(root, 'w')), '0123456');
   assert.equal(costOf([{ type: 'message', message: { role: 'assistant', usage: { cost: { total: 0.1 } } } }, { type: 'message', message: { role: 'assistant' } }, { type: 'message', message: { role: 'user' } }, { type: 'compaction' }]), 0.1);
+});
+
+test('the windows of a Claude plan come from the headers, and only what was told', () => {
+  const at = (name, used, reset) => ({ [`anthropic-ratelimit-unified-${name}-utilization`]: used, [`anthropic-ratelimit-unified-${name}-reset`]: reset });
+  assert.deepEqual(limitsOf({ ...at('5h', '0.125', '1800000000'), ...at('7d', '1.02', '1800500000') }), { five: { percent: 13, reset: 1800000000000 }, week: { percent: 102, reset: 1800500000000 } });
+  assert.deepEqual(limitsOf(at('7d', '0', 'soon')), { five: null, week: { percent: 0, reset: null } });
+  for (const none of [undefined, {}, at('5h', 'x', '1'), { 'anthropic-ratelimit-requests-remaining': '5' }]) assert.equal(limitsOf(none), null);
+});
+
+test('git says the branch, the changed files and the distance to the branch it follows', async () => {
+  const [far, near] = [1, 2].map(() => mkdtempSync(join(tmpdir(), 'litpi-')));
+  assert.equal(await gitOf(near), null);
+  assert.equal(await gitOf(join(near, 'gone')), null);
+  const git = (cwd, ...words) => execFileSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...words], { cwd, stdio: 'pipe' });
+  git(far, 'init', '-q', '-b', 'main');
+  git(far, 'commit', '-q', '--allow-empty', '-m', 'one');
+  assert.equal(await gitOf(far), 'main ✓');
+  git(near, 'clone', '-q', far, '.');
+  git(near, 'commit', '-q', '--allow-empty', '-m', 'two');
+  writeFileSync(join(near, 'a'), '');
+  writeFileSync(join(near, 'b'), '');
+  assert.equal(await gitOf(near), 'main +2 ↑1');
+  git(near, 'checkout', '-q', '--detach');
+  assert.equal(await gitOf(near), null);
 });

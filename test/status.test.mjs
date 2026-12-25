@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { cells, drawCard, looksOf, moves } from '../lib/card.mjs';
+import { cells, drawCard, drawRow, looksOf, moves, shortModel } from '../lib/card.mjs';
 import { createCore } from '../lib/core.mjs';
 import { connectOmp } from '../lib/omp.mjs';
 import { connectPi } from '../lib/pi.mjs';
@@ -27,18 +27,18 @@ function setup() {
 test('the facts name the plan, the next row, the word and what waits, and no run when none is open', async () => {
   const { ask, facts, type, bash } = setup();
   await ask('hello');
-  assert.deepEqual(await facts(), { run: null, word: null });
+  assert.deepEqual(await facts(), { run: null, word: null, handoff: null });
   await ask('lit debug the crash');
-  assert.deepEqual(await facts(), { run: null, word: 'debug' });
+  assert.deepEqual(await facts(), { run: null, word: 'debug', handoff: null });
   await ask('lit start work');
   const run = { name: 'a', done: 1, total: 3, next: '2. Second', waiting: 0, waitsForX: false, mine: true, paused: false };
-  assert.deepEqual(await facts(), { word: 'start work', run });
-  assert.deepEqual(await facts('s2'), { word: null, run: { ...run, mine: false } });
+  assert.deepEqual(await facts(), { word: 'start work', run, handoff: null });
+  assert.deepEqual(await facts('s2'), { word: null, run: { ...run, mine: false }, handoff: null });
   await bash('git push origin main');
   await type('lit pause');
-  assert.deepEqual(await facts(), { word: 'start work', run: { ...run, waiting: 1, waitsForX: true, paused: true } });
+  assert.deepEqual(await facts(), { word: 'start work', run: { ...run, waiting: 1, waitsForX: true, paused: true }, handoff: null });
   await type('lit cancel');
-  assert.deepEqual(await facts(), { run: null, word: 'start work' });
+  assert.deepEqual(await facts(), { run: null, word: 'start work', handoff: null });
 });
 
 const RUN = { name: 'export-json', done: 2, total: 5, next: '3. Describe the flag', waiting: 0, waitsForX: false, mine: true, paused: false };
@@ -144,7 +144,13 @@ for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
     let made = 0;
     let view = null;
     let asked = 0;
+    let row = null;
     const ui = { setWidget: (key, make, where) => {
+      if (key === 'litpi-row') {
+        assert.deepEqual(where, { placement: 'belowEditor' });
+        row = make();
+        return;
+      }
       made += 1;
       assert.equal(key, 'litpi');
       assert.deepEqual(where, { placement: 'aboveEditor' });
@@ -156,6 +162,7 @@ for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
     assert.equal(made, 1); // one card that changes, not a new one each time
     assert.ok(asked >= 8);
     assert.match(cards.session_start, /READY/u);
+    assert.match(row.render(110).join('\n').replace(/\u001b\[[\d;]*m/gu, ''), /^. ?🔥LIT v[\d.]+.? │ ctx .*7%\/200k\n└─ lit debug x$/u);
     assert.match(cards.turn_start, /lit debug ─+ PIN ●[\s\S]*thinking · 0:00[\s\S]*debug[\s\S]*7%/u);
     assert.match(cards.tool_execution_start, /bash · 0:00/u);
     assert.match(cards.tool_execution_end, /thinking/u);
@@ -180,4 +187,21 @@ test('the review helper is shipped, reads only and cannot start helpers of its o
   const lanes = readFileSync(new URL('../skills/litpi-review/references/lanes.md', import.meta.url), 'utf8');
   assert.deepEqual([...lanes.matchAll(/^## \d\. (\w+)$/gmu)].map(([, look]) => look), ['Goal', 'Code', 'Security', 'Tests', 'Surroundings']);
   assert.match(readFileSync(new URL('../skills/litpi-review/SKILL.md', import.meta.url), 'utf8'), /`litpi-reviewer`/u);
+});
+
+test('the status line keeps the context, the note and both windows when there is little room', () => {
+  const now = Date.UTC(2026, 0, 5);
+  const hours = (n) => now + n * 3600000;
+  const facts = { version: '0.1.0', model: 'claude-opus-5-5', effort: 'high', percent: 32, window: 445000, handoff: 39, limits: { five: { percent: 12, reset: hours(3.1) }, week: { percent: 10, reset: hours(60) } }, git: 'main +3 ✓', last: 'lit now', now };
+  const row = (more, width = 140) => drawRow({ ...facts, ...more }, width, {});
+  assert.deepEqual(row(), ['[🔥LIT v0.1.0] | O5.5 [high] │ ctx ▉░░ 32%/445k │ handoff@39% │ 5h ▎░ 12% ↻ 3h6m │ 1w ▎░ 10% ↻ 2d12h │ git main +3 ✓', '└─ lit now']);
+  for (const width of [52, 60, 80]) assert.match(row({}, width).join('\n'), /ctx [\s\S]*handoff@39%[\s\S]*5h [\s\S]*1w /u, String(width));
+  assert.equal(row({ handoff: null, percent: null, limits: null, last: '', git: null }).join(), '[🔥LIT v0.1.0] | O5.5 [high] │ ctx ?/445k');
+  assert.match(row({ limits: { five: { percent: 90, reset: hours(-1) }, week: null } })[0], /5h ░░ --% │ 1w ░░ --%/u); // that window is over
+  assert.match(row({ limits: { five: { percent: 80, reset: hours(3) }, week: null } })[0], /5h █▋ 80% ↻ 3h0m ! out ~30m/u);
+  for (let width = 1; width < 200; width += 1) for (const line of row({ last: '한글 🔥 '.repeat(30) }, width)) assert.ok(cells(line) <= width, `${width}: ${line}`);
+});
+
+test('a Claude model gets its short name, and any other keeps its own', () => {
+  for (const [id, name] of [['claude-opus-5-6', 'O5.6'], ['claude-sonnet-4-5-20250929', 'S4.5'], ['anthropic/claude-fable-5-2', 'F5.2'], ['claude-opus-4-20250514', 'O4'], ['grok-4-7', 'grok-4-7'], ['stand-in', 'stand-in']]) assert.equal(shortModel(id), name);
 });

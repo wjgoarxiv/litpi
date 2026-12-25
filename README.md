@@ -62,7 +62,21 @@ The card is in colour and moves while the agent works; a wide window adds a smal
 and how long it takes, each helper of a review, the skills this session used, the context, the cost and the branch. Its frame turns
 amber with `YOUR TURN` when something waits for you, and green when a plan is done. A window under 40 columns or 20 rows gets one line.
 
-`LITPI_HUD_MOTION=off` keeps it still, `NO_COLOR=1` takes the colour away, and `LITPI_HUD_GLYPHS=square` or `round` picks the ends of
+A status line stands under the input, with your last words below it:
+
+```text
+[🔥LIT v0.1.0] | O5.5 [high] │ ctx ▉░░ 32%/1m │ handoff@40% │ 5h ▎░ 12% ↻ 3h6m │ 1w ▎░ 10% ↻ 2d12h │ git main +3 ✓
+└─ lit start work
+```
+
+`5h` and `1w` are the two limits of a Claude plan and when they start again. Claude tells them with each answer, so before the first
+answer, and always with an API key, they read `--%`. `! out` says when a limit runs out if you go on at this pace. `git` shows the
+branch, the number of changed files and how many commits you are ahead (`↑`) or behind (`↓`). A narrow window gets two lines.
+
+`lit handoff auto on 40` lets the agent write `HANDOFF.md` by itself once 40% of the context is used, so nothing is lost when you type
+`/compact`. The line then shows `handoff@40%`. It is off until you ask for it, counts for every project, and `lit handoff auto off` stops it.
+
+`LITPI_HUD_MOTION=off` keeps the card still, `NO_COLOR=1` takes the colour away, and `LITPI_HUD_GLYPHS=square` or `round` picks the ends of
 the labels. After an update of LitPi, quit the program and start it again; `/reload` keeps the old card.
 
 A step that cannot be done gets its reason written under it, and the work goes on with the next one. If a whole turn

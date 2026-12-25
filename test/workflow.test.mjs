@@ -499,3 +499,53 @@ test('a record without a start time still guards, and strictly', async () => {
   assert.match(await agent.bash('node old.mjs'), /parked/u);
   assert.equal(await agent.bash('git status'), null);
 });
+
+test('the automatic note comes once at the chosen percent, and again only after there was room', async () => {
+  const { open, said, change, run } = setup();
+  let full = 80;
+  const one = open('s1', { full: () => full });
+  assert.equal(await one.stop(), null); // off until the user turns it on
+  for (const wrong of ['0', '96', '100']) await one.type(`lit handoff auto on ${wrong}`);
+  assert.equal(await one.stop(), null);
+  assert.deepEqual(await one.type('lit handoff auto on'), { handled: true });
+  assert.match(said.at(-1), /at 40% of the context/u);
+  await one.type('lit-handoff auto on 60%');
+  await one.type('lit handoff auto status');
+  assert.match(said.at(-1), /at 60%/u);
+  full = null;
+  assert.equal(await one.stop(), null);
+  full = 59.9;
+  assert.equal(await one.stop(), null);
+  full = 61;
+  assert.match(await one.stop(), /61% of the context.*a note at 60%.*litpi-handoff.*HANDOFF\.md/u);
+  assert.equal(await one.stop(), null);
+  assert.match(await open('s1', { full: () => full, screen: true }).stop(), /note at 60%/u); // the setting outlives the program
+  assert.equal(await open('s2', { full: () => full, screen: false }).stop(), null); // nobody is there to go on
+  const later = open('s3', { full: () => full });
+  await later.ask('lit handoff');
+  assert.equal(await later.stop(), null); // the user asked first
+
+  // A running plan goes on after the note.
+  await one.type('lit handoff auto on 60');
+  await one.ask('lit start work');
+  change('- [ ] 2', '- [x] 2');
+  assert.match(await one.stop(), /note at 60%/u);
+  assert.match(await one.stop(), /1 open row/u);
+  assert.equal(run().status, 'active');
+  await one.type('lit handoff auto off');
+  full = 10;
+  await one.stop();
+  full = 90;
+  assert.doesNotMatch(await one.stop() ?? '', /note at/u);
+});
+test('after the conversation was shortened the agent is sent to the note it wrote', async () => {
+  const { cwd, home } = setup();
+  const parts = createWorkflow({ home });
+  const event = { cwd, session: 's1', say() {}, full: () => 50 };
+  assert.equal(await parts.afterCompact(event), null);
+  await parts.prompt({ text: 'lit handoff auto on 50', source: 'interactive', ...event });
+  await parts.stop(event);
+  assert.match(await parts.afterCompact(event), /HANDOFF\.md; read it/u);
+  assert.equal(await parts.afterCompact(event), null);
+  assert.match(await parts.stop(event), /note at 50%/u);
+});

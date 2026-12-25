@@ -29,7 +29,7 @@ function open(connect, { plans = {}, note, entries = [], at, session = 's1' } = 
   const ctx = {
     cwd,
     isIdle: () => idle,
-    ui: { notify: (text) => said.push(text), setWidget: (_name, make) => { view = make({ requestRender() {} }); } },
+    ui: { notify: (text) => said.push(text), setWidget: (name, make) => { if (name === 'litpi') view = make({ requestRender() {} }); } },
     sessionManager: { getSessionId: () => session, getBranch: () => entries },
   };
   const handlers = {};
