@@ -63,12 +63,13 @@ When the exit code was not 0 the push did not happen. Do not push again: that wo
 With every row ticked or IMPOSSIBLE the run ends and the guard goes off. Row 5 stays unticked, so your last message
 names it, with the reason, as not done.
 
-**A plan whose row the guard refuses.** A row that edits the version number gets, on the first try,
-`LitPi refused this`. The row is not parked, because nobody can approve it:
+**A plan whose row the guard refuses.** An edit of a version number gets `LitPi refused this`, with the command that
+can be approved. Run that command alone (`npm version 1.2.0 --no-git-tag-version`): LitPi parks it, and the row waits
+like any other parked row. A row that no command can do stays refused, because nobody can approve it:
 
 ```
-- [ ] 2. Set the version to 1.2.0 in package.json
-  BLOCKED: the user sets the version; LitPi refuses an edit of the version number
+- [ ] 2. Put the new key into .env
+  BLOCKED: the user writes the key into .env; LitPi refuses edits of secrets
 ```
 
 Such a row keeps the run open. When no other row is left and no step waits, LitPi pauses the run and lists the rows

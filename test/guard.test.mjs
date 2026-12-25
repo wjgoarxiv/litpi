@@ -285,6 +285,9 @@ test('a version number is the user’s to change', () => {
   assert.equal(call('edit', { path: 'package.json', edits: [{ oldText: '"version": "1.0.0"', newText: '"version": "1.0.1"' }] }), 'refuse');
   assert.equal(call('edit', { path: 'package.json', edits: [{ oldText: '1.0.0', newText: '1.0.1' }] }), 'refuse');
   assert.equal(call('edit', { path: 'package.json', old_string: 'x', new_string: '  "version": "2.0.0",' }), 'refuse');
+  const told = checkCall('edit', { path: 'package.json', edits: [{ oldText: '1.0.0', newText: '1.0.1' }] }, where).reason;
+  const [command] = /npm version [^"]+/u.exec(told); // the way it names can be approved
+  assert.deepEqual((({ verdict, tier }) => [verdict, tier])(checkCall('bash', { command }, where)), ['park', 'x']);
   assert.equal(call('write', { path: 'package.json', content: '{\n  "version": "1.0.0",\n  "private": true\n}' }), 'free');
   assert.equal(call('write', { path: 'new/package.json', content: '{\n  "version": "0.1.0"\n}' }), 'free');
 });

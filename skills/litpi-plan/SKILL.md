@@ -58,8 +58,11 @@ What LitPi reads, and so what you must get right:
   a message to someone) in its own row, after the whole check. LitPi holds such a step for the user, and a later row
   that needs its result cannot run. A commit is not such a step: give it a row before the whole check, so that the
   check runs on what was committed.
-- Write no row for what LitPi refuses outright: changing a version number, a `.env` or other secret, the folders
-  `.pi/`, `.omp/` and `.git/`. A plan with such a row can never finish. Name it under `Not in this plan:` and in your
+- A new version number is a row of its own that names its command, for a `package.json`
+  `npm version <version> --no-git-tag-version`. LitPi refuses the edit of the file, but holds this command until the
+  user approves it. Rows that need the number (its commit, the tag, the publish) come after it and say so.
+- Write no row for what LitPi refuses outright: a `.env` or other secret, the folders `.pi/`, `.omp/` and `.git/`. A
+  plan with such a row can never finish. Name it under `Not in this plan:` and in your
   closing message to the user.
 - Write each `Check:` so that it can fail: a command with its exit code or output, or one thing to look at. "It
   works" and "tests pass" without a command are not checks. `../litpi-loop/SKILL.md` (step 3 and 4) says what counts.
@@ -85,7 +88,8 @@ is the number of rows you meant (grep also counts a row inside a code block, whi
 ## 5. Tell the user
 
 A few lines: what the plan does, which rows wait for the user, whether commits are allowed, and that
-`lit start work plans/<short-name>.md` starts it. With eight or more rows, or a push, deletion or migration among
+`yes` starts it (later: `lit start work plans/<short-name>.md`). End with that, and not with another question: LitPi
+takes the next `yes` as the start. With eight or more rows, or a push, deletion or migration among
 them, offer `lit crucible plans/<short-name>.md` first. Another plan with open rows in `plans/` means the user must
 give the path when starting.
 

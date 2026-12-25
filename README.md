@@ -10,7 +10,7 @@ You ask an agent for something that takes ten steps. It stops after the third an
 look away, and find that it also pushed a half-finished branch.
 
 With LitPi you type `lit plan` and your request. The agent writes the steps into a file, each with a check that passes or
-fails. You read it and type `lit start work`. From there the agent does one step after another and ticks each one when
+fails. You read it and answer `yes` (or type `lit start work`). From there the agent does one step after another and ticks each one when
 its check passed. When it reaches a push or a release, that command waits in a list, the other steps go on, and you get
 the list at the end.
 

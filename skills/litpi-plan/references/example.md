@@ -33,8 +33,8 @@ What the example does on purpose:
 
 - Row 1 pins today's behaviour before row 2 changes it. Row 2's check names its own failing-first proof.
 - The commit is a row, so a run without the `Run charter:` line would hold it for the user, in plain view. The release
-  and the version number are no rows at all: LitPi refuses a version edit and holds a publish, so a row for them
-  could never be ticked. The closing message to the user says "the release is yours".
+  and the version number are no rows here, because the user did not ask for them: LitPi holds both, so a row for them
+  would only make this run wait. When the user asks for the release, they are rows, each with its command. The closing message to the user says "the release is yours".
 - The last row is the whole check. When it is ticked and the turn ends, the run is over and the guard is off. Had the
   user wanted the push in the plan, it would be row 6, `Check: git status -sb shows no "ahead"`: it waits for the
   user, and the run stays alive until the user answers.

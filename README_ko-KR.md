@@ -10,7 +10,7 @@ LitPi는 [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent)와
 이번에는 덜 끝난 브랜치를 push까지 해 놓았습니다.
 
 LitPi를 쓰면 `lit plan` 뒤에 할 일을 적습니다. 에이전트가 단계를 파일에 적고, 단계마다 됐는지 안 됐는지 가릴 확인 방법을
-붙입니다. 읽어 보고 `lit start work`를 치면 그때부터 한 단계씩 하고, 확인을 통과한 단계에 표시를 합니다. push나 배포를 할
+붙입니다. 읽어 보고 `yes`라고 답하거나 `lit start work`를 치면 그때부터 한 단계씩 하고, 확인을 통과한 단계에 표시를 합니다. push나 배포를 할
 차례가 오면 그 명령은 목록에서 기다리고 나머지 단계는 계속됩니다. 목록은 마지막에 보여 줍니다.
 
 ## 설치

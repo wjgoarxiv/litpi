@@ -17,6 +17,7 @@ else if (task.includes('silent')) process.stdout.write('not json\\n');
 else if (task.includes('leaves')) { require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'], { stdio: 'inherit', detached: true }).unref(); say({ content: text('done') }); }
 else if (task.includes('broke')) say({ content: text('half'), stopReason: 'length' });
 else if (task.includes('hang')) setInterval(() => {}, 1000);
+else if (task.includes('costs')) { say({ content: text('one'), usage: { cost: { total: 0.25 } } }); say({ content: text('two'), usage: { cost: { total: 0.5 } } }); }
 else if (task.includes('long')) say({ content: text('é'.repeat(60000)) });
 else { say({ content: text('first') }); setTimeout(() => say({ content: text(JSON.stringify({ words, helper: process.env.LITPI_HELPER, cwd: process.cwd() })) }), 300); }
 `;
@@ -29,7 +30,7 @@ async function run(input, { signal, updates = [], tools = ['read', 'bash', 'edit
   process.argv[1] = script;
   try {
     const answer = await taskTool(() => tools).execute('id', input, signal, (update) => updates.push(update.content[0].text), { cwd: folder, ...ctx });
-    return { text: answer.content[0].text, failed: answer.isError };
+    return { text: answer.content[0].text, failed: answer.isError, cost: answer.details.usage.cost.total };
   } finally {
     process.argv[1] = before;
     rmSync(folder, { recursive: true, force: true });
@@ -99,4 +100,7 @@ test('a program left running does not hold the answer back, and half an answer i
   assert.match((await run({ tasks: [{ name: 'a', task: 'leaves' }] })).text, /^## a\ndone$/u);
   assert.ok(Date.now() - started < 5000);
   assert.match((await run({ tasks: [{ name: 'a', task: 'broke' }] })).text, /NO RESULT: the answer broke off[^\n]*\nhalf/u);
+});
+test('what the helpers cost is told, for the card', async () => {
+  assert.equal((await run({ tasks: [{ name: 'a', task: 'costs' }, { name: 'b', task: 'costs' }] })).cost, 1.5);
 });

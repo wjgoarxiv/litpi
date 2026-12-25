@@ -549,3 +549,56 @@ test('after the conversation was shortened the agent is sent to the note it wrot
   assert.equal(await parts.afterCompact(event), null);
   assert.match(await parts.stop(event), /note at 50%/u);
 });
+test('after lit plan a plain yes starts the plan it wrote, with the guard, and only right after the question', async () => {
+  const { open, said, run, path } = setup({ 'old.md': PLAN });
+  const past = new Date(Date.now() - 60_000);
+  fs.utimesSync(join(path, '..', 'old.md'), past, past);
+  const pi = open();
+  assert.equal(await pi.type('yes'), null); // nothing was asked
+  await pi.ask('lit plan a new flag');
+  await pi.stop();
+  assert.deepEqual(said, []); // no plan was written yet
+  writeFileSync(path, PLAN);
+  await pi.stop();
+  assert.match(said.pop(), /start plans\/a\.md\? "yes" starts it/u);
+  assert.equal(await pi.type('yes, but rename row 2'), null);
+  assert.equal(await pi.type('yes'), null); // the question was answered already
+  await pi.stop();
+  assert.equal(await pi.type('yes', 'extension'), null);
+  const answer = await pi.type('네!');
+  assert.deepEqual(answer, { text: 'lit start work plans/a.md' });
+  await pi.ask(answer.text);
+  assert.equal(run().plan, 'plans/a.md');
+  assert.match(await pi.bash(PUSH), /parked/u);
+});
+test('a yes starts nothing after another lit word, without a screen, or when two plans were written', async () => {
+  const { open, said, path } = setup({});
+  const pi = open();
+  await pi.ask('lit plan two things');
+  writeFileSync(path, PLAN);
+  await pi.ask('lit crucible plans/a.md');
+  await pi.stop();
+  assert.equal(await pi.type('yes'), null);
+  await pi.ask('lit plan again');
+  writeFileSync(path, PLAN);
+  await open('s1', { screen: false }).stop();
+  await pi.stop();
+  assert.equal(await pi.type('yes', 'interactive', false), null);
+  writeFileSync(join(path, '..', 'b.md'), PLAN);
+  said.length = 0;
+  await pi.stop();
+  assert.deepEqual(said, []);
+  assert.equal(await pi.type('yes'), null);
+});
+test('a step that starts to wait while the run is paused is shown too, so that one answer is enough', async () => {
+  const { open, said, ran } = setup();
+  const pi = open();
+  await pi.ask('lit start work');
+  await pi.type('lit pause');
+  said.length = 0;
+  assert.match(await pi.bash(PUSH), /answers with "lit approve x"/u);
+  assert.equal(await pi.stop(), null);
+  assert.match(said.join('\n'), /git push origin main/u);
+  await pi.type('lit approve x');
+  assert.equal(ran.length, 1);
+});

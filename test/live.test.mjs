@@ -107,6 +107,7 @@ test('branch and cost come from the files and the answers', () => {
   assert.equal(branchOf(join(root, 'main/src')), 'feat/one');
   assert.equal(branchOf(join(root, 'w')), '0123456');
   assert.equal(costOf([{ type: 'message', message: { role: 'assistant', usage: { cost: { total: 0.1 } } } }, { type: 'message', message: { role: 'assistant' } }, { type: 'message', message: { role: 'user' } }, { type: 'compaction' }]), 0.1);
+  assert.equal(costOf([{ type: 'compaction', usage: { cost: { total: 0.25 } } }, { type: 'message', message: { role: 'toolResult', details: { usage: { cost: { total: 0.5 } } } } }, { type: 'message', message: { role: 'toolResult' } }]), 0.75);
 });
 
 test('the windows of a Claude plan come from the headers, and only what was told', () => {
