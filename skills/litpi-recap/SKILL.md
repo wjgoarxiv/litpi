@@ -1,16 +1,17 @@
 ---
 name: litpi-recap
-description: After a break, say what is done, what is open and the one next step.
+description: Say what is done, what is open and the one next step. `lit now`, or "what do I do now?", is the short form.
 disable-model-invocation: true
 ---
 
 # Recap
 
-The user was away and wants to know where things stand. The user's plain `lit recap` shows the plans and the note
-without a model, and lists the steps that wait for them. Use this skill when the user asks in their own words
-(`lit adhd`, `lit 어디까지`, "where was I"). When no row of a plan can go on, `lit recap` names only the first waiting
-one; you name them all. Only read; change nothing, and run no tests: that costs time and can write files. If the user
-wants a fresh test result, make that the next step.
+The user was away and wants to know where things stand. For `lit now`, `lit 지금` or `lit 현황`, and for a plain question
+such as "현재 상황은?", stop here and follow `references/now.md` instead: it answers about this session. The user's plain
+`lit recap` shows the plans and the note without a model, and lists the steps that wait for them. Use this skill when
+the user asks in their own words (`lit adhd`, `lit 어디까지`, "where was I"). When no row of a plan can go on, `lit recap`
+names only the first waiting one; you name them all. Only read; change nothing, and run no tests: that costs time and
+can write files. If the user wants a fresh test result, make that the next step.
 
 ## Read, in this order
 

@@ -9,8 +9,19 @@ function host(connect, parts, extra = {}) {
   const ctx = { cwd: '/work', ...extra };
   const handlers = {};
   const sent = [];
-  connect({ on: (name, handler) => { handlers[name] = handler; }, sendMessage: (...message) => sent.push(message) }, createCore(parts, null));
-  return Object.assign((name, event = {}) => handlers[name](event, ctx), { sent });
+  const tools = [...(extra.tools ?? [])];
+  connect({
+    on: (name, handler) => { (handlers[name] ??= []).push(handler); },
+    sendMessage: (...message) => sent.push(message),
+    getAllTools: () => tools,
+    getActiveTools: () => tools.map(({ name }) => name),
+    registerTool: (tool) => tools.push(tool),
+  }, createCore(parts, null));
+  return Object.assign(async (name, event = {}) => {
+    let answer;
+    for (const handler of handlers[name]) answer = await handler(event, ctx) ?? answer;
+    return answer;
+  }, { sent, tools, handlers });
 }
 
 for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
@@ -91,6 +102,22 @@ test('oh-my-pi: prompt and stop answers have its shapes, and a switched session 
   await fire('session_switch');
   await fire('session_branch');
   assert.equal(starts, 2);
+});
+test('pi: LitPi brings the task tool, and keeps one of the user', async () => {
+  const fire = host(connectPi, {});
+  await fire('session_start');
+  assert.deepEqual(fire.tools.map(({ name }) => name), ['task']);
+  const own = host(connectPi, {}, { tools: [{ name: 'task', own: true }] });
+  await own('session_start');
+  assert.deepEqual(own.tools, [{ name: 'task', own: true }]);
+});
+test('pi: a helper has the guard and nothing else', async () => {
+  process.env.LITPI_HELPER = '1';
+  try {
+    const fire = host(connectPi, { toolCall: () => 'refused' });
+    assert.deepEqual(Object.keys(fire.handlers), ['tool_call']);
+    assert.equal((await fire('tool_call', { toolName: 'bash', input: {} })).block, true);
+  } finally { delete process.env.LITPI_HELPER; }
 });
 test('the core does not name a host', () => {
   assert.doesNotMatch(readFileSync(new URL('../lib/core.mjs', import.meta.url), 'utf8'), /\b(?:omp|Bun|oh-my-pi)\b/u);

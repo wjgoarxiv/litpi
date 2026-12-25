@@ -57,13 +57,26 @@ LitPi: json-flag 2/3 | now 3. Describe the flag in the README | lit start work |
 A step that cannot be done gets its reason written under it, and the work goes on with the next one. If a whole turn
 changes nothing in the plan, LitPi pauses the run, so it cannot go round in circles. `lit resume` goes on.
 
+## Where are we?
+
+Type `lit now` at any time. In a few lines it says how far this session is, what is happening, and what you have to do,
+even when that is "nothing, you can wait":
+
+```text
+lit now
+```
+
+A plain question does the same without `lit`: "what's next?", "current status?", "what should I do now?". It counts only
+when the question is your whole message. In a session that has done nothing yet, you get the open plans of the folder and
+its `HANDOFF.md`. Asking changes nothing: a running plan goes on after the answer, and steps that wait for you still wait.
+
 ## When a step waits for you
 
 While a plan runs, LitPi reads each command before it runs.
 
 - Ordinary work passes: editing files, running tests, reading the git history.
 - Pushes, releases, tags, commits the plan did not announce, deletions outside the project and the temp folder,
-  and starting another pi or oh-my-pi wait for you.
+  commands that can throw away uncommitted work, such as `git checkout <file>`, and starting another agent wait for you.
 - Files with secrets, and the settings of pi and oh-my-pi, are refused.
 
 | You type | What happens |
@@ -79,9 +92,11 @@ While a plan runs, LitPi reads each command before it runs.
 An approved step runs once, in the background, and the agent goes on when it is done. If a script it uses changed after
 you saw it, it waits for you again. These answers count only when you type them in the program itself.
 
-The guard reads commands. It is a safety net for an agent that means well, and a program built to hide what it does can
-get past it. Of other agent programs it sees only the command that starts them, not what they do. Without a running plan
-it does nothing, and it never holds a command you type yourself.
+The guard reads commands, and it follows the JavaScript and Python scripts that were written or changed since the plan
+was started to see what they would run, delete or open. In older scripts and other languages it only looks for known
+words. It does not open the test files that a test runner finds by itself. It is a safety net for an agent that means
+well, and a program built to hide what it does can get past it. Of other agent programs it sees only the command that
+starts them, not what they do. Without a running plan it does nothing, and it never holds a command you type yourself.
 
 ## Other words
 
@@ -96,14 +111,16 @@ the change, then the proof. These words do one particular job:
 | find the cause of a failure | `lit debug <what happens>` |
 | get an answer with its sources | `lit research <question>` |
 | stop for today and leave a note | `lit handoff` |
-| see where the work stands | `lit recap` |
+| come back after days and see every open plan | `lit recap` |
 
-`lit help` lists all of them. A prompt without `lit` runs as usual. When one of these jobs fits it well, LitPi tells the
-agent about the matching instructions, once per session.
+`lit help` lists all of them. Apart from the questions above, a prompt without `lit` runs as usual. When one of these
+jobs fits it well, LitPi tells the agent about the matching instructions, once per session.
 
-The main difference between the two programs is helpers, which only oh-my-pi has. There, `lit review` gives a change of
-about 200 lines or more to five helpers side by side. A smaller change, and every review in pi, gets the five looks one
-after another.
+LitPi works the same way in both programs. `lit review` gives a change of about 200 lines or more to five helpers side by
+side, and a smaller one gets the five looks one after another. oh-my-pi has helpers of its own; in pi LitPi brings a
+`task` tool for them, unless you already have one. Each helper is another pi with an empty conversation and the model of
+your session, so it costs tokens like any session, and the guard of a running plan checks it too. oh-my-pi also has its
+own language server and browser tools; in pi the agent uses the project's own commands for that.
 
 Decks, Word and Excel files, figures and films come from a separate collection,
 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). When you ask for one, the agent says what it would add

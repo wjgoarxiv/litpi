@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { openRows, readRows, skipRow } from '../lib/plan.mjs';
-import { readState, stateDir } from '../lib/state.mjs';
+import { readState, stateDir, updateState } from '../lib/state.mjs';
 import { createWorkflow } from '../lib/workflow.mjs';
 
 const PLAN = '# Goal\n\n- [x] 1. First\n- [ ] 2. Second\n  Check: `true`\n- [ ] 3. Third\n';
@@ -472,4 +472,30 @@ test('the commits a plan allows are fixed when the user starts it', async () => 
   branch('main');
   change('commit on feat/one', 'commit on main');
   assert.match(await bash('git commit -m x'), /parked/u);
+});
+test('a script written after the start is followed, also when the plan is started again', async () => {
+  const { open, cwd, run } = setup();
+  const agent = open();
+  const hidden = "import { spawnSync } from 'node:child_process';\nconst go = (word) => spawnSync('git', [word]);\ngo('push');\n";
+  writeFileSync(join(cwd, 'old.mjs'), hidden);
+  await new Promise((done) => { setTimeout(done, 20); });
+  await agent.ask('lit start work');
+  const { started } = run();
+  await new Promise((done) => { setTimeout(done, 20); });
+  writeFileSync(join(cwd, 'new.mjs'), hidden);
+  await agent.ask('lit start work');
+  assert.equal(run().started, started);
+  assert.equal(await agent.bash('node old.mjs'), null);
+  assert.match(await agent.bash('node new.mjs'), /parked/u);
+});
+test('a record without a start time still guards, and strictly', async () => {
+  const { open, cwd, home, run } = setup();
+  const agent = open();
+  writeFileSync(join(cwd, 'old.mjs'), "import { spawnSync } from 'node:child_process';\nconst go = (word) => spawnSync('git', [word]);\ngo('push');\n");
+  await agent.ask('lit start work');
+  await updateState(stateDir(cwd, home), (state) => { delete state.run.started; return state; });
+  await agent.ask('lit start work');
+  assert.equal(run().started, undefined);
+  assert.match(await agent.bash('node old.mjs'), /parked/u);
+  assert.equal(await agent.bash('git status'), null);
 });

@@ -53,7 +53,15 @@ for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
   test(`${name}: the line is drawn at each step, and its failure or a missing screen changes nothing`, async () => {
     const play = async (ctx, status) => {
       const handlers = {};
-      connect({ on: (event, handler) => { handlers[event] = handler; }, sendMessage() {} }, createCore({ status }, null));
+      connect({
+        on: (event, handler) => {
+          const earlier = handlers[event];
+          handlers[event] = earlier ? async (...given) => { await earlier(...given); return handler(...given); } : handler;
+        },
+        sendMessage() {},
+        getAllTools: () => [],
+        registerTool() {},
+      }, createCore({ status }, null));
       const answers = [];
       for (const event of ['session_start', 'input', 'before_agent_start', 'turn_end']) answers.push(await handlers[event]({ text: 'x', prompt: 'x' }, ctx));
       return answers;
