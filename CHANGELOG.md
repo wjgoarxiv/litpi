@@ -13,6 +13,7 @@ Not published yet. The first version, for pi and oh-my-pi:
   every file it replaces or takes away is moved to `~/.litpi/put-aside`. Commits and pushes stay.
 - While a plan runs, pushes, releases and similar steps wait for your answer, and secrets are refused. When the computer's
   clock is set back during a run, every script the run starts is read, also one that looks older than the run.
+  A name that the command itself gave to another program, by an alias, `hash` or a new `PATH`, is judged by that program.
 - `lit handoff`; the plan's current row comes back after the conversation was shortened.
 - A card above the input that moves while the agent works and shows the step, the running tool, the helpers, the skills, the next
   row and what waits for you; a review from five sides; and `lit doctor`.

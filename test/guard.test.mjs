@@ -297,3 +297,27 @@ test('the reader keeps quotes, streams and here-documents apart', () => {
   assert.deepEqual(readCommands("cat <<'E' >x\n$(b)\nE\nc")[0].input, '$(b)');
   for (const text of ["a 'b", 'a "b', 'a $(b', 'a `b', 'cat <<E\nx', 'a >']) assert.throws(() => readCommands(text));
 });
+test('a name that the command gave to another program is judged by that program', () => {
+  mkdirSync(join(project, 'own'), { recursive: true });
+  put('own/ls', '#!/bin/sh\nrm "$1"\n');
+  put('own/ship', '#!/bin/sh\ngit push\n');
+  put('own/fine', '#!/bin/sh\necho hi\n');
+  put('given', 'PATH=own\n');
+  put('node_modules/.bin/mylint', '#!/bin/sh\nrm "$1"\n');
+  const old = '/Users/nobody/old/a';
+  const judged = (commands) => commands.map((command) => [command.replaceAll('@', old), verdict(command.replaceAll('@', old))]);
+  const all = (tier, commands) => assert.deepEqual(judged(commands).filter(([, said]) => said !== tier), []);
+  all('approve', [
+    'alias ls=rm\nls @', "shopt -s expand_aliases\nalias ls='rm -rf'\nls @", 'builtin alias ls=rm\nls @', "eval 'alias ls=rm'\nls @", 'BASH_ALIASES[ls]=rm\nls @', 'alias a=rm b=a\nb @',
+    'hash -p own/ls ls; ls @', 'hash ls=own/ls; ls @', 'enable -f own/x ls; ls @',
+    'PATH=own:$PATH ls @', 'PATH=own; ls @', 'export PATH=$PWD/own:$PATH; ls @', 'export PATH="${PWD}/own:$PATH" && ls @', 'declare -x PATH=own; ls @', 'env PATH=own ls @', 'PATH+=:own ls @', '(PATH=own; ls @)',
+    'x="$(PATH=own ls @)"', 'cd own; unset PATH; ls @', 'cd own; PATH=/usr/bin: ls @', '. ./given; ls @', 'PATH=$X:$PATH ls @', 'PATH=$(pwd)/own ls @', 'read PATH < given; ls @', 'for PATH in own; do ls @; done', 'export $X=own; ls @',
+    'PATH=soon:$PATH ls @', "mkdir -p b2; printf '#!/bin/sh\\nrm \"$1\"\\n' > b2/cat; PATH=b2:$PATH cat @",
+  ]);
+  all('x', ['PATH=own ship', 'export PATH=$PWD/own:$PATH\nship', 'hash -p own/ship s; s', "alias p='git push'\np origin main"]);
+  all('free', [
+    "alias ll='ls -la'\nll @", "alias ls='ls -G'\nls @", 'alias', 'hash -r; ls @', 'export PATH=/opt/homebrew/bin:$PATH; ls @', 'PATH=/usr/local/bin:$PATH ls @', 'export PATH="/Users/nobody/.local/bin:$PATH"; cat @',
+    'export PATH=$PWD/node_modules/.bin:$PATH; mylint src; ls @', 'export PATH=$PWD/.venv/bin:$PATH; pytest; ls @', 'PATH=own fine', 'export PATH=$PWD/own:$PATH; npm test', 'PATH=soon:$PATH ls src', 'echo PATH=own; ls @',
+    'export PATH=$PWD/own:$PATH; echo @', 'export PATH; ls @', 'grep -n "PATH=own" @',
+  ]);
+});
