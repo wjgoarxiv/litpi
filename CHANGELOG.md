@@ -10,7 +10,7 @@ Not published yet. The first version, for pi and oh-my-pi:
 - A plan says what happens when a new command could overwrite or delete your data, and a review keeps lost data a must
   fix even when it was already known.
 - While a plan runs, pushes, releases and similar steps wait for your answer, and secrets are refused.
-- `lit handoff` and `lit recap`; the plan's current row comes back after the conversation was shortened.
+- `lit handoff`; the plan's current row comes back after the conversation was shortened.
 - A card above the input that moves while the agent works and shows the step, the running tool, the helpers, the skills, the next
   row and what waits for you; a review from five sides; and `lit doctor`.
 - A status line under the input: the model, the context, the five-hour and weekly limits of a Claude plan, git and
@@ -19,3 +19,4 @@ Not published yet. The first version, for pi and oh-my-pi:
 - After a `lit` word the agent answers in the language you wrote in.
 - `lit now` says in a few lines where this session stands and what you have to do. You can also just ask "what's next?" or
   "현재 상황은?" without `lit`. In a session that has done nothing yet, it shows the open plans and the note of the folder.
+  `lit adhd` is the same, and `lit now detail` shows every open plan and each waiting step.

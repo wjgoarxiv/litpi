@@ -48,6 +48,7 @@ test('words that answer a run open no skill, and earlier skills stay as chips', 
   live.prompt('lit approve x');
   live.prompt('lit handoff auto on 40');
   live.prompt('thanks');
+  live.prompt('lit adhd');
   assert.equal(live.route.skill, 'litpi-plan');
   live.prompt('lit start work');
   call(live, 'read', { path: '/x/skills/litpi-review/SKILL.md' });
@@ -78,7 +79,7 @@ test('the card knows a question, a saved plan and a finished one', () => {
 
 test('a session that goes on shows its last skill and an open question', () => {
   const live = createLive();
-  live.recall(['lit init', null, 'lit plan a page', 'lit now'], 'Which one?');
+  live.recall(['lit init', null, 'lit plan a page', 'lit now', 'lit adhd', 'lit 지금', 'lit 어디까지 자세히'], 'Which one?');
   assert.deepEqual([live.route.skill, live.asks, live.step], ['litpi-plan', true, null]);
   assert.deepEqual(live.skills, [{ id: 'plan', now: false }, { id: 'init', now: false }]);
 });

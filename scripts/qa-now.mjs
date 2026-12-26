@@ -90,23 +90,28 @@ async function play(name) {
 
   let session = open();
   check('fresh, empty folder: lit now', await session.type('lit now'), 'done nothing yet', 'no open plan', once, noTask);
+  for (const word of ['lit adhd', 'lit 어디까지']) check(`fresh, empty folder: ${word}`, await session.type(word), 'done nothing yet', 'no open plan', once, noTask);
   writeFileSync(join(cwd, 'plans', 'a.md'), '# A\n\n- [x] 1. First\n- [ ] 2. Second\n');
   writeFileSync(join(cwd, 'HANDOFF.md'), '# Note\n\n## Next\nFinish it\n');
   check('fresh, with a plan and a note: a plain question', await session.type('현재 상황은?'), 'done nothing yet', '1 of 2 rows done', 'HANDOFF.md, written', once);
+  for (const word of ['lit adhd 자세히', 'lit now 자세히']) check(`fresh: ${word}`, await session.type(word), 'references/detail.md', 'plans/a.md: 1 of 2', 'HANDOFF.md, written', once, noTask);
   check('an ordinary prompt gets no view', await session.type('say hello'), 'say hello', (text) => !once(text));
-  check('after work: lit now', await session.type('lit now'), 'references/now.md', once, noTask);
-  check('after work: a plain question', await session.type('내가 뭐하면 돼?'), 'references/now.md', once);
+  check('after work: lit now', await session.type('lit now'), 'litpi-now/SKILL.md', once, noTask);
+  for (const word of ['lit adhd', 'lit 어디까지']) check(`after work: ${word}`, await session.type(word), 'litpi-now/SKILL.md', once, noTask);
+  for (const word of ['lit adhd 자세히', 'lit now 자세히']) check(`after work: ${word}`, await session.type(word), 'references/detail.md', 'plans/a.md: 1 of 2', once, noTask);
+  for (const word of ['lit recap', 'lit now fix the login bug']) check(`after work: ${word} is a task`, await session.type(word), 'litpi-loop/SKILL.md', (text) => !once(text));
+  check('after work: a plain question', await session.type('내가 뭐하면 돼?'), 'litpi-now/SKILL.md', once);
   session.write('take long over this');
   await pause(1200);
-  check('while it works: lit now', await session.type('lit now', { streamingBehavior: 'steer' }), 'references/now.md', once, noTask);
-  check('while it works, the next question', await session.type('what\'s next?'), 'references/now.md', once);
+  check('while it works: lit now', await session.type('lit now', { streamingBehavior: 'steer' }), 'litpi-now/SKILL.md', once, noTask);
+  check('while it works, the next question', await session.type('what\'s next?'), 'litpi-now/SKILL.md', once);
   // The stand-in ticks nothing, so LitPi reminds it once and then pauses the plan.
   await session.type('lit start work');
   check('with a paused plan: lit now', await session.type('lit now'), 'plans/a.md is paused: 1 of 2 rows done', once);
   await session.close();
   session = open('--continue');
   // The whole conversation is sent anew here; what counts is what follows the question.
-  check('opened again: a plain question', (await session.type('current status?')).split('current status?').at(-1), 'references/now.md', 'is paused', once);
+  check('opened again: a plain question', (await session.type('current status?')).split('current status?').at(-1), 'litpi-now/SKILL.md', 'is paused', once);
   await session.close();
   session = open();
   check('a new session beside it: lit now', await session.type('lit now'), 'done nothing yet', 'goes on with plans/a.md here', once);

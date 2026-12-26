@@ -77,7 +77,6 @@
   "다음 작업 진행해주세요",
   "recap",
   "lit recap",
-  "lit adhd",
   "continue",
   "계속",
   "go",
@@ -114,7 +113,16 @@
   "lit now what should I do?",
   "LIT  Now",
   "lit 현황 알려줘",
-  "lit now, ELI5"
+  "lit now, ELI5",
+  "lit adhd",
+  "LIT ADHD",
+  "lit adhd?",
+  "lit adhd in English",
+  "lit 어디까지",
+  "lit 어디까지 했지?",
+  "lit 어디까지 됐어?",
+  "lit 어디까지 왔는지 알려줘",
+  "lit rewind"
  ],
  "task": [
   "lit now add a login page",
@@ -126,6 +134,27 @@
   "lit 지금까지 한 일 정리해줘",
   "lit 현황판 만들어줘",
   "lit status",
-  "lit now\n`현재 상황은?`"
+  "lit now\n`현재 상황은?`",
+  "lit now fix the login bug",
+  "lit adhd fix the login bug",
+  "lit recap",
+  "lit recap of the film",
+  "lit adhd recap",
+  "lit now recap",
+  "lit 어디까지나 임시로 고쳐줘",
+  "lit rewind the tape",
+  "lit now detail page",
+  "lit adhd-friendly colours"
+ ],
+ "detail": [
+  "lit now 자세히",
+  "lit adhd 자세히",
+  "lit 지금 자세히 알려줘",
+  "lit 현황 detail",
+  "lit 어디까지 자세하게",
+  "lit rewind details",
+  "lit now in detail",
+  "lit adhd, more details please",
+  "현재 상황 자세히 알려줘"
  ]
 }

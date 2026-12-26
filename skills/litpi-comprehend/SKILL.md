@@ -11,7 +11,7 @@ themselves. Change no code. The usual failures: an explanation from memory of th
 describes code that is no longer there; a lecture at the wrong level and length; a quiz about names and trivia; and "it
 works" said after only reading.
 
-Wrong skill? "Where are we?" is `lit recap`. "Is it correct?" is `lit review`. This one is for "I do not understand what
+Wrong skill? "Where are we?" is `lit now`. "Is it correct?" is `lit review`. This one is for "I do not understand what
 was built".
 
 1. **Pin the scope.** If the user named files, a commit range, a branch or a question, go on. If you had to guess (a

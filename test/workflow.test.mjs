@@ -67,14 +67,14 @@ test('a code block ends at its own mark, and skipping finds the row itself', () 
   const text = `${block}- [x] 1. Same\n- [ ] 1. Same\n\n  BLOCKED: waits\n- [ ] 2. Next\n`;
   assert.equal(skipRow(text).text, `${block}- [x] 1. Same\n- [ ] 1. Same\n  IMPOSSIBLE: skipped by the user\n\n- [ ] 2. Next\n`);
 });
-test('a recap shows a plan whose rows all wait for the user, and not one that is given up', async () => {
-  const { open, said } = setup({
+test('the detail shows a plan whose rows all wait for the user, and not one that is given up', async () => {
+  const { open } = setup({
     'a.md': '- [x] 1. A\n- [ ] 2. B\n  BLOCKED: needs the key\n',
     'b.md': '- [ ] 1. C\n  IMPOSSIBLE: no such file\n',
   });
-  await open().type('lit recap');
-  assert.match(said.join('\n'), /plans\/a\.md: 1 of 2 rows done\..*BLOCKED: needs the key/u);
-  assert.doesNotMatch(said.join('\n'), /b\.md|No plan is open/u);
+  const text = await open().ask('lit now detail');
+  assert.match(text, /plans\/a\.md: 1 of 2 rows done, the rows left wait for the user/u);
+  assert.doesNotMatch(text, /b\.md/u);
   assert.match(await open().ask('lit start work'), /nothing was started/u);
 });
 test('a plan without a row to do is not started, and one that lost its rows is not finished', async () => {
@@ -238,8 +238,7 @@ test('a step whose result never arrived is named, once to the agent', async () =
   // The program is closed while step 1 runs: another one opens the project.
   let later;
   during['git push origin one'] = async () => {
-    await open('s2').type('lit recap');
-    assert.match(said.at(-1), /Step 1 was started and has not reported back/u);
+    assert.match(await open('s2').ask('lit now detail'), /Step 1 was started and has not reported back/u);
     later = await open('s2').type('lit resume');
   };
   await raw('lit approve x 1', () => { throw new Error('not reached: the plan is in s2 now'); }).then(({ work }) => work);

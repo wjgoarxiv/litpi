@@ -78,11 +78,11 @@ async function play(name) {
     return model.turns[before] ?? null;
   };
   const wrong = [];
-  // The plain prompts come first: nothing was loaded yet. The plan is started last, because it stays open.
+  // The plain prompts come first: nothing was loaded yet. The plan is started near the end, because it stays open; only `lit now` comes after it.
   const plain = [await type('rename the review column to comment'), await type('what is in this folder?')];
   const hint = await type('why does the login test fail on the build server?');
   for (const { skill, words } of [...ROUTES].reverse()) {
-    const turn = await type(`lit ${words[0]}${skill === 'litpi-start-work' ? '' : ' the thing'}`);
+    const turn = await type(`lit ${words[0]}${['litpi-start-work', 'litpi-now'].includes(skill) ? '' : ' the thing'}`);
     if (!turn?.path?.includes(`/${skill}/`) || !turn.loaded.includes(`name: ${skill}`)) wrong.push(`${words[0]} -> ${turn?.path ?? 'nothing'}`);
   }
   child.stdin.end();

@@ -5,14 +5,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createCore } from '../lib/core.mjs';
-import { asksNow } from '../lib/now.mjs';
+import { asksNow, wantsDetail } from '../lib/now.mjs';
 import { connectOmp } from '../lib/omp.mjs';
 import { connectPi } from '../lib/pi.mjs';
-import { findRoute, listRoutes, openSkill } from '../lib/routes.mjs';
+import { findRoute, listRoutes } from '../lib/routes.mjs';
 import { createWorkflow } from '../lib/workflow.mjs';
 
 const PHRASES = JSON.parse(readFileSync(new URL('fixtures/now-phrases.json', import.meta.url), 'utf8'));
-const PAGE = fileURLToPath(new URL('../skills/litpi-recap/references/now.md', import.meta.url));
+const [PAGE, DETAIL] = ['SKILL.md', 'references/detail.md'].map((name) => fileURLToPath(new URL(`../skills/litpi-now/${name}`, import.meta.url)));
+const WORDS = ['lit now', 'lit 지금', 'lit 현황', 'lit adhd', 'lit 어디까지', 'lit rewind', '현재 상황은?'];
 const PLAN = '- [x] 1. First\n- [ ] 2. Second\n- [ ] 3. Third\n';
 const WORK = [{ type: 'message', message: { role: 'user', content: 'fix the bug' } }];
 const HOSTS = [['pi', connectPi], ['oh-my-pi', connectOmp]];
@@ -71,8 +72,12 @@ function open(connect, { plans = {}, note, entries = [], at, session = 's1' } = 
 
 test('only a whole prompt that asks where things stand counts', () => {
   for (const [kind, want] of [['plain', 'plain'], ['silent', null], ['now', 'word'], ['task', null]]) {
-    for (const prompt of PHRASES[kind]) assert.equal(asksNow(prompt), want, prompt);
+    for (const prompt of PHRASES[kind]) {
+      assert.equal(asksNow(prompt), want, prompt);
+      assert.ok(!want || !wantsDetail(prompt), prompt);
+    }
   }
+  for (const prompt of PHRASES.detail) assert.ok(asksNow(prompt) && wantsDetail(prompt), prompt);
   assert.equal(asksNow('현재 상황은? '.repeat(40)), null);
 });
 
@@ -87,7 +92,39 @@ for (const [name, connect] of HOSTS) {
     }
     for (const prompt of [...PHRASES.silent, ...PHRASES.task]) assert.doesNotMatch(await busy.ask(prompt) ?? '', /where things stand/u, prompt);
     for (const prompt of PHRASES.task.filter((text) => /^lit/iu.test(text))) assert.match(await busy.ask(prompt), /litpi-loop\/SKILL\.md/u, prompt);
+    for (const prompt of PHRASES.detail) for (const one of [busy, fresh]) assert.ok((await one.ask(prompt))?.includes(`Read ${DETAIL}`), prompt);
     assert.deepEqual(fresh.said, []);
+  });
+
+  test(`${name}: every word gives the same answer, also with a detail word`, async () => {
+    const fresh = open(connect, { plans: { 'a.md': PLAN, 'b.md': PLAN, 'c.md': PLAN }, note: '## Next\nFinish it\n' });
+    const busy = open(connect, { plans: { 'a.md': PLAN }, entries: WORK });
+    await busy.ask('lit start work');
+    for (const one of [fresh, busy]) {
+      for (const more of ['', ' 자세히']) {
+        const answers = [];
+        for (const word of WORDS) answers.push(await one.ask(`${word}${more}`));
+        assert.match(answers[0], /where things stand/u);
+        assert.equal(new Set(answers).size, 1, `${more}: ${answers.join('\n')}`);
+      }
+    }
+  });
+
+  test(`${name}: the detail names every plan, step and result, from any session`, async () => {
+    const plans = Object.fromEntries(['a', 'b', 'c', 'd'].map((id) => [`${id}.md`, PLAN]));
+    const one = open(connect, { plans: { ...plans, 'e.md': '- [ ] 1. A\n  BLOCKED: needs the key\n', 'f.md': '- [ ] 1. A\n  IMPOSSIBLE: no such file\n' }, note: '## Next\nFinish it\n' });
+    await one.ask('lit start work plans/a.md');
+    await one.bash('git push origin main');
+    const before = one.files();
+    for (const session of ['s1', 's2']) {
+      const text = await open(connect, { at: one, session }).ask('lit adhd 자세히');
+      for (const id of ['a', 'b', 'c', 'd']) assert.match(text, new RegExp(`plans/${id}\\.md.*: 1 of 3 rows done, now at "2\\. Second"`, 'u'));
+      assert.match(text, /plans\/e\.md: 0 of 1 rows done, the rows left wait for the user/u);
+      assert.doesNotMatch(text, /f\.md/u);
+      assert.match(text, /1\. \[x\] git push origin main/u);
+      assert.match(text, /HANDOFF\.md, written/u);
+    }
+    assert.deepEqual(one.files(), before);
   });
 
   test(`${name}: a fresh session gets the open plans and the note of the folder`, async () => {
@@ -107,13 +144,16 @@ for (const [name, connect] of HOSTS) {
     assert.match(long, /7 more/u);
   });
 
+  test(`${name}: a question that is no such phrase may still point to the page`, async () => {
+    assert.ok((await open(connect).ask('remind me what we were doing before lunch')).includes(`${PAGE} may fit`));
+  });
+
   test(`${name}: what counts as work`, async () => {
     const user = (content) => ({ type: 'message', message: { role: 'user', content } });
     const isFresh = async (entries) => /done nothing yet/u.test(await open(connect, { entries }).ask('lit now'));
     const asked = [
       user('lit now'), { type: 'custom_message', customType: 'litpi', content: 'LitPi: where things stand. x' },
-      { type: 'message', message: { role: 'assistant', content: [] } }, user([{ type: 'text', text: '현재 상황은?' }]), user('lit adhd'),
-      { type: 'custom_message', customType: 'litpi', content: openSkill(findRoute('lit adhd')) },
+      { type: 'message', message: { role: 'assistant', content: [] } }, user([{ type: 'text', text: '현재 상황은?' }]), user('lit adhd'), user('lit 어디까지 자세히'),
       user('lit now\n\nLitPi: where things stand. x'),
     ];
     assert.ok(await isFresh([]));
@@ -138,7 +178,7 @@ for (const [name, connect] of HOSTS) {
     let before = one.files();
     let text = await one.ask('lit now');
     assert.match(text, /plans\/a\.md is running: 1 of 3 rows done, now at "2\. Second"/u);
-    assert.match(text, /1 step\(s\) wait.*"lit recap" lists them/u);
+    assert.match(text, /1 step\(s\) wait for the user: "lit approve" shows them first\./u);
     assert.deepEqual(one.files(), before);
     assert.match(one.card(), /task .*1.*\/3/u); // the card still shows the run
     assert.match(await one.stop(), /still has 2 open row/u);
@@ -183,18 +223,18 @@ for (const [name, connect] of HOSTS) {
     writeFileSync(record, 'broken');
     assert.match(await one.ask('lit now'), /damaged.*"lit cancel"/su);
     const two = open(connect, { plans: { 'a.md': PLAN }, entries: WORK });
-    assert.equal(await two.ask('lit recap'), null);
-    assert.match(two.said.at(-1), /where the work stands/u);
-    assert.match(await two.ask('lit adhd'), /litpi-recap\/SKILL\.md/u);
-    assert.match(await two.ask('lit 어디까지'), /litpi-recap\/SKILL\.md/u);
+    assert.match(await two.ask('lit recap'), /litpi-loop\/SKILL\.md/u);
+    assert.deepEqual(two.said, []);
     assert.match(await two.ask('lit handoff'), /litpi-handoff\/SKILL\.md/u);
     for (const prompt of ['continue', 'go', '계속', 'yes', '1']) assert.equal(await two.ask(prompt), null, prompt);
   });
 }
 
 test('the list and the page name it', () => {
-  assert.match(listRoutes(), /^LitPi words:\n {2}lit now: /u);
+  assert.match(listRoutes(), /^LitPi words:\n {2}lit now: .*lit adhd/u);
+  assert.doesNotMatch(listRoutes(), /recap/u);
+  for (const word of WORDS.slice(0, -1)) assert.equal(findRoute(word).skill, 'litpi-now', word);
   const page = readFileSync(PAGE, 'utf8');
   assert.ok(Buffer.byteLength(page) < 5000);
-  assert.match(readFileSync(new URL('../skills/litpi-recap/SKILL.md', import.meta.url), 'utf8'), /^description: .*`?lit now/mu);
+  assert.match(readFileSync(PAGE, 'utf8'), /^description: .*`?lit now/mu);
 });

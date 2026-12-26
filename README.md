@@ -91,9 +91,10 @@ even when that is "nothing, you can wait":
 lit now
 ```
 
-A plain question does the same without `lit`: "what's next?", "current status?", "what should I do now?". It counts only
-when the question is your whole message. In a session that has done nothing yet, you get the open plans of the folder and
-its `HANDOFF.md`. Asking changes nothing: a running plan goes on after the answer, and steps that wait for you still wait.
+`lit adhd` is the same. A plain question does it too, without `lit`: "what's next?", "current status?", "what should I
+do now?". It counts only when the question is your whole message. In a session that has done nothing yet, you get the
+open plans of the folder and its `HANDOFF.md`. `lit now detail` shows every open plan, each waiting step and the note,
+from any session. Asking changes nothing: a running plan goes on after the answer, and steps that wait for you still wait.
 
 ## When a step waits for you
 
@@ -136,7 +137,7 @@ the change, then the proof. These words do one particular job:
 | find the cause of a failure | `lit debug <what happens>` |
 | get an answer with its sources | `lit research <question>` |
 | stop for today and leave a note | `lit handoff` |
-| come back after days and see every open plan | `lit recap` |
+| come back after days and see every open plan | `lit now detail` |
 
 `lit help` lists all of them. Apart from the questions above, a prompt without `lit` runs as usual. When one of these
 jobs fits it well, LitPi tells the agent about the matching instructions, once per session.

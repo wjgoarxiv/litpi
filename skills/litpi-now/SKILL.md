@@ -1,3 +1,9 @@
+---
+name: litpi-now
+description: Say where this session stands and what the user has to do now. `lit now`, `lit adhd` or "what do I do now?".
+disable-model-invocation: true
+---
+
 # `lit now`: the state of this session
 
 The user looked away for a while. After ten seconds with your answer they know how far this session is and whether it
@@ -9,8 +15,8 @@ answer, in the same turn. A plan that LitPi calls paused stays paused.
 
 What you may use: this conversation, the lines LitPi put beside the question, the rows of the running plan, and helpers
 or commands of yours that still run. Look again at what is cheap to look at, with at most two quick commands that change
-nothing. Other sessions and other plans do not belong here; `lit recap` shows those. If this session turns out to have
-done nothing, say that in one line and leave the rest out.
+nothing. Other sessions and other plans do not belong here; `lit now detail` shows those. If this session has done
+nothing yet, or the user comes back after days and asks about the whole project, follow `references/detail.md` instead.
 
 ## Five parts, at most about 25 lines, in the user's language
 

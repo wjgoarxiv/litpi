@@ -38,7 +38,7 @@ back to a goal on its own, except `lit start work` on the goal file, which then 
      Check: `<command>`
    ```
 
-The rows have the form of a plan, so `lit start work plans/goal-<short-name>.md` can work towards it, `lit recap`
+The rows have the form of a plan, so `lit start work plans/goal-<short-name>.md` can work towards it, `lit now`
 counts them, and the numbers are the ones `lit skip-row` uses. A goal file with open rows is an open plan: while
 another plan has open rows too, `lit start work` without a path starts nothing, so tell the user to give the path.
 Do not begin the work in this turn. Say where the file is and how to start it.

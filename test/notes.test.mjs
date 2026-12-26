@@ -88,17 +88,6 @@ test('a new session is told about the note once, and lit resume brings the row b
   assert.equal(await two.ask('hello'), null);
   assert.match((await two.type('lit resume')).text, /Current row: 2\. Second\n.*Finish it/u);
 });
-test('lit handoff names its skill, lit recap answers without a model', async () => {
-  const { open, said } = setup({ note: NOTE });
-  const one = open('s1');
-  assert.match(await one.ask('lit handoff'), /litpi-handoff/u);
-  assert.deepEqual(await one.type('lit recap'), { handled: true });
-  assert.match(said.at(-1), /plans\/a\.md: 1 of 3 rows done\. Current row: 2\. Second[\s\S]*Finish it/u);
-  await one.ask('lit start work');
-  await one.type('lit recap');
-  assert.match(said.at(-1), /\[active\] plans\/a\.md/u);
-  assert.equal(await one.type('lit recap of the film'), null);
-  const empty = setup({ plan: 'nothing' });
-  await empty.open('s1').type('lit recap');
-  assert.match(empty.said.at(-1), /No plan is open/u);
+test('lit handoff names its skill', async () => {
+  assert.match(await setup({ note: NOTE }).open('s1').ask('lit handoff'), /litpi-handoff/u);
 });

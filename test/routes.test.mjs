@@ -8,7 +8,7 @@ import { EXTRAS, install, plan } from '../lib/extras.mjs';
 import { findRoute, listRoutes, openSkill, ROUTES } from '../lib/routes.mjs';
 
 const SKILLS = fileURLToPath(new URL('../skills/', import.meta.url));
-const CORE = `lit-loop lit-plan start-work review-work litgoal lit-adhd lit-recap lit-handoff handoff lit-humanizer lsp lsp-setup
+const CORE = `lit-loop lit-plan start-work review-work litgoal lit-adhd lit-handoff handoff lit-humanizer lsp lsp-setup
   rules litwork lit-code lit-hijack deep-interview lit-brainstorm lit-crucible litresearch lit-commit lit-init comment-checker
   debugging refactor lit-burnoff lit-burnoff-file structural-search lit-team lit-comprehend browser-drive autoresearch
   autoconference wikify llm-wikify lit-fetch`.split(/\s+/u);
@@ -46,7 +46,9 @@ test('a word opens its own skill', () => {
     for (const word of words) {
       assert.ok(!seen.has(word), `${word} is there twice`);
       seen.add(word);
-      for (const prompt of [`lit ${word}`, `LIT  ${word.toUpperCase()} the thing`]) assert.equal(findRoute(prompt).skill, skill, prompt);
+      assert.equal(findRoute(`lit ${word}`).skill, skill, word);
+      // A question about the state has no object: `lit now fix it` is a task.
+      assert.equal(findRoute(`LIT  ${word.toUpperCase()} the thing`).skill, skill === 'litpi-now' ? 'litpi-loop' : skill, word);
     }
   }
   assert.match(openSkill(findRoute('lit debug the crash')), /litpi-debug\/SKILL\.md/u);
