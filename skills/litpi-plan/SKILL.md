@@ -54,6 +54,12 @@ What LitPi reads, and so what you must get right:
 - One row is one step that can be checked on its own and leaves the project working. Code and its test are one row.
   When the check needs "and" between two different things, split the row. Two rows that always change together are
   one.
+- For each new way to write, replace or delete something, ask what of the user's it can destroy, and settle it in the
+  plan: the program's own data file named as the target (also by another path or a link), a file that is already there,
+  a write that stops halfway. The row says what happens then, and its check tries it. A force option allows replacing
+  an ordinary file, never the program's own data. When losing data is the purpose, say in the row and in the closing
+  message what is lost and whether it can be undone. A backup copy, a question or an option that nobody asked for is
+  the user's choice: offer it in the closing message, do not plan it.
 - Order by what depends on what. Put each step that reaches outside the project (push, release, publish, deploy, tag,
   a message to someone) in its own row, after the whole check. LitPi holds such a step for the user, and a later row
   that needs its result cannot run. A commit is not such a step: give it a row before the whole check, so that the

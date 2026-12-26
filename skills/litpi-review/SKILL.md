@@ -61,9 +61,10 @@ redo the looks whose premise moved. A changed test means look 4 again.
 ## A plan
 
 Check that it has one goal, that each row ends in something that can be checked, that the order respects what depends
-on what, that a push, release or deletion has its own row, and that open questions are written down. Check that the
-files it names exist. Read `references/plans.md` for the form of a row, the commit line, what LitPi refuses so that a
-row can never finish, and what makes a check weak. Then answer: ready, or the smallest changes that make it ready.
+on what, that a push, release or deletion has its own row, that a new way to write or delete cannot destroy the user's
+data unsaid, and that open questions are written down. Check that the files it names exist. Read `references/plans.md`
+for the form of a row, the commit line, what LitPi refuses so that a row can never finish, and what makes a check
+weak. Then answer: ready, or the smallest changes that make it ready.
 
 ## Report
 
@@ -71,6 +72,9 @@ Worst first. For each finding: `file:line`, what goes wrong and with which input
 
 - **Must fix**: a wrong result for a realistic input, lost or damaged data, a security hole, or the goal is not met.
 - **Should fix**: will cause trouble soon, with the reason it is soon.
+- The harm decides, not who knows of it. Lost data or a security hole that the author, the plan or the user already
+  named is still a must fix: list it, marked `known`, until the code prevents it or the user said to leave it. The
+  result is not a pass while it is open.
 - **Small**: at most three. Taste, naming and "I would write it differently" never rise above this.
 
 ```
