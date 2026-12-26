@@ -9,6 +9,8 @@ Not published yet. The first version, for pi and oh-my-pi:
   After the plan is written, `yes` starts it. A new version number waits for `lit approve x`, like a push.
 - A plan says what happens when a new command could overwrite or delete your data, and a review keeps lost data a must
   fix even when it was already known.
+- `lit undo` puts the project's files back as they were before the last plan. It shows a list first, `lit undo yes` does it, and
+  every file it replaces or takes away is moved to `~/.litpi/put-aside`. Commits and pushes stay.
 - While a plan runs, pushes, releases and similar steps wait for your answer, and secrets are refused.
 - `lit handoff`; the plan's current row comes back after the conversation was shortened.
 - A card above the input that moves while the agent works and shows the step, the running tool, the helpers, the skills, the next

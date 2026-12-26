@@ -72,7 +72,7 @@ inside the project, `git add`, `status`, `diff`, `log`, `fetch`, `worktree`, and
   `npm config get ..._authToken`, `kubectl get secret`, `vault kv get`, `docker compose config`, `git config --list`).
 - An edit that changes the `version` in `package.json`, `pyproject.toml`, `Cargo.toml`, `plugin.json` or
   `plugin.yaml`.
-- Typing an answer for the user (`lit approve` and the others) through a command, another agent or `tmux`.
+- Typing an answer for the user (`lit approve`, `lit undo` and the others) through a command, another agent or `tmux`.
 - A helper started with `isolated`: it works in a copy of the project that LitPi cannot see.
 
 ## Writing a command so that it passes

@@ -76,6 +76,16 @@ for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
   });
 }
 
+for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
+  test(`${name}: the core learns whether the agent works`, async () => {
+    const seen = [];
+    const parts = { prompt: ({ idle }) => { seen.push(idle); return { handled: true }; } };
+    for (const idle of [true, false]) await host(connect, parts, { isIdle: () => idle })('input', { text: 'x' });
+    await host(connect, parts)('input', { text: 'x' });
+    assert.deepEqual(seen, [true, false, true]);
+  });
+}
+
 const parts = {
   prompt: ({ text }) => ({ end: { handled: true }, change: { text: 'changed' } })[text],
   stop: () => 'go on',

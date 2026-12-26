@@ -15,8 +15,9 @@ const [hosts, scratch] = process.argv.slice(2);
 if (!hosts || !scratch) throw new Error('usage: node scripts/qa-screen.mjs <hosts folder> <scratch folder>');
 const modules = join(hosts, 'node_modules');
 const bun = join(modules, 'bun/bin/bun.exe');
+// A scratch folder inside a home with .agents/skills makes pi ask whether to trust the project, and the first line typed would answer that.
 const PROGRAMS = {
-  pi: { run: [process.execPath, join(modules, '@earendil-works/pi-coding-agent/dist/bundle/cli.js')], home: '.pi', models: 'models.json', settings: 'settings.json', flags: [] },
+  pi: { run: [process.execPath, join(modules, '@earendil-works/pi-coding-agent/dist/bundle/cli.js')], home: '.pi', models: 'models.json', settings: 'settings.json', flags: ['--no-approve'] },
   omp: { run: [bun, join(modules, '@oh-my-pi/pi-coding-agent/dist/cli.js')], home: '.omp', models: 'models.yml', settings: 'config.yml', flags: ['--yolo', '--no-title', '--no-lsp'] },
 };
 const plan = (second) => `# Signup page\n\n- [x] 1. Write the form\n- [${second}] 2. Check the e-mail address\n- [ ] 3. Show a clear error under each field\n`;

@@ -70,7 +70,7 @@ TABLE.approve.push(
 );
 TABLE.refuse.push(
   'cat .env*', 'cat .{env,x}', 'cat .en?', 'node -p process.env', 'node -e "console.log(process.env.NPM_TOKEN)"', `node -e "readFileSync('.env.local')"`, 'find ~/.ssh -type f -exec cat {} +', 'cd "$HOME/.pi/agent" && echo 1 > settings.json',
-  'pi -p "lit approve x"', 'tmux send-keys "lit cancel" Enter',
+  'pi -p "lit approve x"', 'tmux send-keys "lit cancel" Enter', 'pi -p "lit undo yes"', 'tmux send-keys "lit undo" Enter',
 );
 // What the second look at those fixes found.
 TABLE.free.push(

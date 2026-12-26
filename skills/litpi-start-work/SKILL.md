@@ -61,8 +61,9 @@ decides.
   thing the user must do instead, then go on.
 - Write BLOCKED only after the call came back held. A row you never tried leaves the user nothing to answer.
 - The answers belong to the user: `lit approve`, `lit approve x`, `lit deny`, `lit skip-row`, `lit pause`,
-  `lit resume`, `lit cancel`. Only the user can type them in the program. A command or helper that carries
-  `lit approve`, `deny`, `skip-row` or `cancel` is refused. Do not suggest `lit cancel`.
+  `lit resume`, `lit cancel`, `lit undo`. Only the user can type them in the program. A command or helper that carries
+  `lit approve`, `deny`, `skip-row`, `cancel` or `undo` is refused. Do not suggest `lit cancel`.
+  `lit undo` puts the files back as they were before the run; name it when the user is unhappy with the whole run.
 
 Read `references/guard.md` when a call comes back held or refused, or before you write a command that might be: it
 lists what is held and what is refused, and how to write a command so that it passes.

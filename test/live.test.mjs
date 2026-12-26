@@ -46,6 +46,7 @@ test('words that answer a run open no skill, and earlier skills stay as chips', 
   const live = createLive();
   live.prompt('lit plan a page');
   live.prompt('lit approve x');
+  live.prompt('lit undo');
   live.prompt('lit handoff auto on 40');
   live.prompt('thanks');
   live.prompt('lit adhd');

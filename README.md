@@ -114,6 +114,7 @@ While a plan runs, LitPi reads each command before it runs.
 | `lit skip-row 4` | leaves out one row of the plan |
 | `lit pause`, `lit resume` | stops the run, and goes on with it |
 | `lit cancel` | ends the run and switches the guard off |
+| `lit undo` | shows how to put the files back as they were before the run; `lit undo yes` does it |
 
 An approved step runs once, in the background, and the agent goes on when it is done. If a script it uses changed after
 you saw it, it waits for you again. These answers count only when you type them in the program itself.
@@ -123,6 +124,27 @@ was started to see what they would run, delete or open. In older scripts and oth
 words. It does not open the test files that a test runner finds by itself. It is a safety net for an agent that means
 well, and a program built to hide what it does can get past it. Of other agent programs it sees only the command that
 starts them, not what they do. Without a running plan it does nothing, and it never holds a command you type yourself.
+
+## When a run goes wrong
+
+When a plan starts, LitPi first copies the project's files to a place of its own. If you do not like the result, type:
+
+```text
+lit undo
+```
+
+It lists which files would go back, come back or be moved away, and changes nothing. `lit undo yes` does it. While the plan
+still runs, type `lit pause` first and wait until the agent stops.
+
+- **No file is deleted.** Whatever stands in the way is moved to a new folder under `~/.litpi/put-aside`, and LitPi tells you its name.
+  That includes your own edits from the time of the run, because LitPi cannot tell them from the agent's.
+- **Only files go back.** Commits, branches and what is staged stay as they are, and so does everything that left the computer, such as
+  a push. The list names the commits and the approved steps.
+- **Some files are not covered.** These are files with secrets, `node_modules` that git ignores, files over 50 MB, ignored folders over 5,000
+  files or 200 MB, and other git repositories inside the project, unless the plan names them in a `Run charter:` line. The start says
+  which. LitPi leaves them alone.
+- **It works for the last plan only.** The next `lit start work` replaces the copy. When no copy can be made, for example because the disk is
+  full or it would take over 20 seconds, the plan starts anyway and LitPi says that undo will not work.
 
 ## Other words
 
@@ -155,7 +177,8 @@ and where, and adds it to `~/.agents/skills` only after your yes.
 ## What it writes
 
 - `plans/` and `HANDOFF.md` in your project, when you ask for a plan or a note.
-- `~/.litpi`, which holds the state of a running plan, outside your project.
+- `~/.litpi`, which holds the state of a running plan, outside your project. In it, `pictures` has the copies for `lit undo`, and
+  `put-aside` the files an undo moved away. LitPi never empties `put-aside`; delete what you no longer need.
 
 LitPi has no dependencies, runs no install script and sends nothing anywhere by itself.
 
@@ -166,7 +189,8 @@ pi remove /path/to/litpi
 omp plugin uninstall @litfamily/litpi
 ```
 
-Then delete `~/.litpi` if you do not want to keep the state of open plans.
+Then delete `~/.litpi` if you do not want to keep the state of open plans. Look into `~/.litpi/put-aside` first: it may hold
+files of yours that an undo moved away.
 
 ## License
 

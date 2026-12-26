@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import fs, { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { openRows, readRows, skipRow } from '../lib/plan.mjs';
 import { readState, stateDir, updateState } from '../lib/state.mjs';
@@ -19,8 +20,8 @@ function setup(plans = { 'a.md': PLAN }) {
   const ran = [];
   const said = [];
   const during = {}; // by command: what happens while it runs
-  const open = (session = 's1', more = {}) => {
-    const parts = createWorkflow({ home, exec: async (command, at) => { ran.push([command, at]); await during[command]?.(); return { code: 0, output: 'fine' }; } });
+  const open = (session = 's1', { limits, ...more } = {}) => {
+    const parts = createWorkflow({ home, limits, exec: async (command, at) => { ran.push([command, at]); await during[command]?.(); return { code: 0, output: 'fine' }; } });
     const event = { cwd, session, say: (text) => said.push(text), ...more };
     return {
       raw: (text, send) => parts.prompt({ text, source: 'interactive', screen: true, send, ...event }),
@@ -600,4 +601,297 @@ test('a step that starts to wait while the run is paused is shown too, so that o
   assert.match(said.join('\n'), /git push origin main/u);
   await pi.type('lit approve x');
   assert.equal(ran.length, 1);
+});
+
+// Undo ---------------------------------------------------------------------------------------------------------------
+
+const picturesOf = ({ cwd, home }) => {
+  const folder = join(home, 'pictures', basename(stateDir(cwd, home)));
+  return existsSync(folder) ? readdirSync(folder) : [];
+};
+const pause = (ms) => new Promise((next) => { setTimeout(next, ms); });
+const files = (cwd) => readdirSync(cwd, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && !entry.parentPath.includes('.git')).map((entry) => join(entry.parentPath, entry.name)).sort().map((path) => `${path} ${readFileSync(path, 'utf8')}`);
+/** A project with two files whose plan was started and then spoiled one, removed one and made one. */
+async function badRun({ end = 'lit cancel', ...more } = {}) {
+  const all = setup();
+  const put = (name, text) => writeFileSync(join(all.cwd, name), text);
+  put('a.txt', 'good');
+  put('b.txt', 'b');
+  const before = files(all.cwd);
+  const one = all.open('s1', more);
+  await one.ask('lit start work');
+  put('a.txt', 'bad');
+  rmSync(join(all.cwd, 'b.txt'));
+  put('new.txt', 'new');
+  all.change('- [ ] 2', '- [x] 2');
+  if (end) await one.type(end);
+  const kept = () => files(join(all.home, 'put-aside')).map((line) => line.split(' ').at(-1));
+  return { ...all, ...one, put, before, kept, now: () => files(all.cwd) };
+}
+test('a new run has a picture, and going on with it makes no other', async () => {
+  const all = setup();
+  writeFileSync(join(all.cwd, '.env'), 'S');
+  const { ask, type } = all.open();
+  await ask('lit start work');
+  assert.match(all.said.join('\n'), /"lit undo" can put 1 file back as it is now\. Not covered: \.env\./u);
+  // pi shows only the last of several messages, so the start is one.
+  assert.equal(all.said.length, 1);
+  assert.match(all.said[0], /^LitPi: started plans\/a\.md\. Commits: /u);
+  const [id] = picturesOf(all);
+  assert.equal(all.run().id, id);
+  await type('lit pause');
+  await type('lit resume');
+  await ask('lit start work');
+  assert.deepEqual(picturesOf(all), [id]);
+  await type('lit cancel');
+  await ask('lit start work');
+  assert.equal(picturesOf(all).length, 1);
+  assert.notEqual(picturesOf(all)[0], id);
+});
+test('a plan starts without a picture and says why undo will not work', async () => {
+  const all = setup();
+  const { ask, type } = all.open('s1', { limits: { bytes: 1, file: 1e6, folder: { files: 9, bytes: 9e6 }, ms: 9000 } });
+  assert.match(await ask('lit start work'), /the user started the plan/u);
+  assert.match(all.said.join('\n'), /"lit undo" will not work for this run: the files are more than/u);
+  assert.equal(all.run().status, 'active');
+  assert.deepEqual(picturesOf(all), []);
+  await type('lit undo');
+  assert.match(all.said.at(-1), /no picture/u);
+});
+test('a project that holds the folder of LitPi gets no picture', async () => {
+  const all = setup();
+  const home = join(all.cwd, '.litpi');
+  const said = [];
+  await createWorkflow({ home, exec() {} }).agentStart({ prompt: 'lit start work', cwd: all.cwd, session: 's', say: (text) => said.push(text) });
+  assert.match(said.join('\n'), /will not work for this run: .*own folder/u);
+});
+test('a call that comes while the picture is taken waits for it', async () => {
+  const all = setup();
+  for (let i = 0; i < 500; i += 1) writeFileSync(join(all.cwd, `f${i}`), '');
+  const { ask, bash } = all.open();
+  const order = [];
+  const started = ask('lit start work').then(() => order.push('started'));
+  while (!all.run()) await pause(0);
+  await bash('ls').then(() => order.push('call'));
+  await started;
+  assert.deepEqual(picturesOf(all).length, 1);
+  assert.deepEqual(order.sort(), ['call', 'started']);
+  assert.ok(existsSync(join(all.home, 'pictures', basename(stateDir(all.cwd, all.home)), picturesOf(all)[0], 'picture.json')));
+});
+test('the end of a run keeps its plan and the approved commands that ran', async () => {
+  for (const end of ['finish', 'cancel']) {
+    const { cwd, home, type, stop, path } = await twoPushes();
+    await type('lit approve x 1');
+    if (end === 'cancel') await type('lit cancel');
+    else {
+      await type('lit deny');
+      writeFileSync(path, PLAN.replaceAll('[ ]', '[x]'));
+      await stop();
+    }
+    const { run, ended } = readState(stateDir(cwd, home));
+    assert.equal(run, undefined);
+    assert.deepEqual([ended.plan, ended.ran], ['plans/a.md', ['git push origin one']], end);
+    assert.ok(Date.now() - ended.at < 5000);
+  }
+});
+test('old pictures of other projects are removed, but not of an open run', async () => {
+  const all = setup();
+  const [old, open] = [setup(), setup()].map((one) => ({ ...one, home: all.home }));
+  for (const one of [old, open]) await createWorkflow({ home: all.home, exec() {} }).agentStart({ prompt: 'lit start work', cwd: one.cwd, session: 's', say() {} });
+  await createWorkflow({ home: all.home, exec() {} }).prompt({ text: 'lit cancel', source: 'interactive', cwd: old.cwd, session: 's', say() {} });
+  for (const one of [old, open]) {
+    const path = join(all.home, 'pictures', basename(stateDir(one.cwd, all.home)), picturesOf(one)[0], 'picture.json');
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), taken: Date.now() - 31 * 86400_000 }));
+  }
+  await all.open().ask('lit start work');
+  assert.deepEqual([picturesOf(old).length, picturesOf(open).length, picturesOf(all).length], [0, 1, 1]);
+});
+test('lit undo shows what would happen and changes nothing, and lit undo yes does it', async () => {
+  const { type, said, before, now, kept, ask } = await badRun();
+  const bad = now();
+  assert.deepEqual(await type('lit undo'), { handled: true });
+  assert.match(said.at(-1), /undo plans\/a\.md, started .*Nothing has changed yet\.\n {2}put back \(2\): .*a\.txt.*\n {2}bring back \(1\): b\.txt\n {2}move away, made since the start \(1\): new\.txt\n[\s\S]*put-aside[\s\S]*"lit undo yes" does this/u);
+  assert.deepEqual(now(), bad);
+  await type('lit undo yes');
+  assert.match(said.at(-1), /files are back as they were before plans\/a\.md.*put-aside/su);
+  assert.deepEqual(now(), before);
+  assert.ok(['bad', 'new'].every((text) => kept().includes(text)));
+  assert.match(await ask('go on'), /the user undid the run of plans\/a\.md/u);
+  assert.equal(await ask('go on'), null);
+  await type('lit undo');
+  assert.match(said.at(-1), /nothing to undo/u);
+});
+test('lit undo yes without a list, or after a change, shows the list instead', async () => {
+  const { type, said, now, put, before } = await badRun();
+  const bad = now();
+  await type('lit undo yes');
+  assert.match(said.at(-1), /Nothing has changed yet/u);
+  assert.deepEqual(now(), bad);
+  put('a.txt', 'mine, written just now');
+  const mine = now();
+  await type('lit undo yes');
+  assert.match(said.at(-1), /changed since.*Nothing has changed yet/su);
+  assert.deepEqual(now(), mine);
+  await type('lit undo yes');
+  assert.deepEqual(now(), before);
+});
+test('what came after the end of the run is marked or stays', async () => {
+  const { type, said, put, cwd } = await badRun();
+  await pause(30);
+  put('notes.txt', 'mine');
+  put('a.txt', 'mine too');
+  await type('lit undo');
+  assert.match(said.at(-1), /edited after the run ended, look twice \(1\): a\.txt\n {2}stays, made after the run ended \(1\): notes\.txt/u);
+  await type('lit undo yes');
+  assert.equal(readFileSync(join(cwd, 'notes.txt'), 'utf8'), 'mine');
+});
+test('an open run is paused first, and undo ends a paused one', async () => {
+  const { type, said, now, before, run, bash } = await badRun({ end: null });
+  await bash('git push origin main');
+  await type('lit undo');
+  assert.match(said.at(-1), /"lit pause" first/u);
+  await type('lit undo yes');
+  assert.match(said.at(-1), /lit pause/u);
+  assert.notDeepEqual(now(), before);
+  await type('lit pause');
+  await type('lit undo');
+  await type('lit undo yes');
+  assert.deepEqual(now(), before);
+  assert.equal(run(), undefined);
+});
+test('undo waits for the agent and for an approved step', async () => {
+  const { type, said, now, before } = await badRun({ idle: false });
+  await type('lit undo');
+  await type('lit undo yes');
+  assert.match(said.at(-1), /agent is still working/u);
+  assert.notDeepEqual(now(), before);
+  const two = await twoPushes();
+  two.during['git push origin one'] = async () => {
+    await two.type('lit pause');
+    await two.type('lit undo');
+    await two.type('lit undo yes');
+    assert.match(two.said.at(-1), /approved step is still running/u);
+  };
+  await two.type('lit approve x 1');
+  assert.ok(two.run());
+});
+test('a step that never reported back holds undo until the run is cancelled', async () => {
+  const { type, bash, said, cwd, home, now, before } = await badRun({ end: null });
+  await bash('git push origin main');
+  await type('lit pause');
+  await updateState(stateDir(cwd, home), (state) => { state.run.steps[0].status = 'running'; return state; });
+  await type('lit undo');
+  await type('lit undo yes');
+  assert.match(said.at(-1), /has not reported back.*lit cancel/su);
+  await type('lit cancel');
+  await type('lit undo');
+  assert.match(said.at(-1), /approved steps ran and are not taken back: git push origin main/u);
+  await type('lit undo yes');
+  assert.deepEqual(now(), before);
+});
+test('only the user at the program can undo', async () => {
+  const { type, now, said } = await badRun();
+  const bad = now();
+  for (const word of ['lit undo', 'lit undo yes']) {
+    assert.match((await type(word, 'interactive', false)).text, /Nothing was settled/u);
+    assert.equal(await type(word, 'extension'), null);
+  }
+  await type('lit undo yes');
+  assert.match(said.at(-1), /Nothing has changed yet/u);
+  assert.deepEqual(now(), bad);
+  assert.equal(await type('lit undo the last commit'), null);
+});
+test('while files go back no call runs, no plan starts and no other undo begins; a dead one does not count', async () => {
+  const { type, said, open, cwd, home, now, before } = await badRun();
+  const other = open('s2');
+  const claim = (pid, at = Date.now()) => updateState(stateDir(cwd, home), (state) => ({ ...state, undo: { pid, at } }));
+  await claim(process.ppid);
+  assert.match(await other.bash('ls'), /putting the files back/u);
+  assert.match(await other.ask('lit start work'), /nothing was started.*putting the files back/u);
+  await type('lit undo');
+  await type('lit undo yes');
+  assert.match(said.at(-1), /another session/u);
+  await claim(process.ppid, Date.now() - 11 * 60_000);
+  assert.equal(await other.bash('ls'), null);
+  await claim(2 ** 30);
+  assert.equal(await other.bash('ls'), null);
+  await type('lit undo yes');
+  assert.deepEqual(now(), before);
+  assert.equal(readState(stateDir(cwd, home)).undo, undefined);
+});
+test('an undo that stops says where the files are, and goes on later', async () => {
+  const { type, said, now, before, home } = await badRun();
+  await type('lit undo');
+  const real = fs.copyFileSync;
+  let calls = 0;
+  fs.copyFileSync = (...args) => { calls += 1; if (calls === 2) throw Object.assign(new Error('x'), { code: 'ENOSPC' }); return real(...args); };
+  syncBuiltinESMExports();
+  try { await type('lit undo yes'); } finally {
+    fs.copyFileSync = real;
+    syncBuiltinESMExports();
+  }
+  assert.match(said.at(-1), /the undo stopped: the disk is full\. 1 file.*put-aside.*"lit undo"/su);
+  assert.ok(said.at(-1).includes(readdirSync(join(home, 'put-aside'))[0]));
+  await type('lit undo');
+  await type('lit undo yes');
+  assert.deepEqual(now(), before);
+});
+test('commits stay and are counted, for each covered repository', async () => {
+  const all = setup();
+  const second = mkdtempSync(join(tmpdir(), 'litpi-'));
+  writeFileSync(all.path, `Run charter: commit on main in ${second}\n\n${PLAN}`);
+  const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' });
+  for (const cwd of [all.cwd, second]) {
+    writeFileSync(join(cwd, 'x.txt'), 'good');
+    git(cwd, 'init', '-q', '-b', 'main');
+    git(cwd, 'add', '-A');
+    git(cwd, 'commit', '-qm', 'one');
+  }
+  const { ask, type } = all.open();
+  await ask('lit start work');
+  for (const cwd of [all.cwd, second]) {
+    writeFileSync(join(cwd, 'x.txt'), 'bad');
+    git(cwd, 'commit', '-qam', 'run');
+  }
+  git(all.cwd, 'switch', '-qc', 'other');
+  await type('lit cancel');
+  await type('lit undo');
+  assert.match(all.said.at(-1), /1 commit since the start stays on main/u);
+  assert.match(all.said.at(-1), /on other now.*started on main/u);
+  await type('lit undo yes');
+  for (const cwd of [all.cwd, second]) {
+    assert.equal(readFileSync(join(cwd, 'x.txt'), 'utf8'), 'good');
+    assert.equal(git(cwd, 'rev-list', '--count', 'HEAD').trim(), '2');
+  }
+});
+test('nothing to undo is said', async () => {
+  const { open, said } = setup();
+  const { type } = open();
+  for (const word of ['lit undo', 'lit undo yes']) {
+    await type(word);
+    assert.match(said.at(-1), /no picture/u);
+  }
+});
+test('after a damaged record was moved away, undo still works', async () => {
+  const { type, said, cwd, home, now, before } = await badRun();
+  writeFileSync(join(stateDir(cwd, home), '99.json'), '{');
+  await type('lit undo');
+  assert.match(said.at(-1), /damaged.*lit cancel/su);
+  await type('lit cancel');
+  await type('lit undo');
+  assert.match(said.at(-1), /not known which approved steps ran/u);
+  await type('lit undo yes');
+  assert.deepEqual(now(), before);
+});
+test('a picture that takes a while says what it is waiting for', async () => {
+  const all = setup();
+  const real = fs.copyFileSync;
+  fs.copyFileSync = (...args) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 6); return real(...args); };
+  syncBuiltinESMExports();
+  for (let i = 0; i < 350; i += 1) writeFileSync(join(all.cwd, `f${i}`), '');
+  try { await all.open().ask('lit start work'); } finally {
+    fs.copyFileSync = real;
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(all.said.map((text) => /copying the files/u.test(text)), [true, false]);
 });

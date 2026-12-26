@@ -219,7 +219,7 @@ for (const [name, connect] of HOSTS) {
   test(`${name}: a damaged record is said, and the neighbours do what they did`, async () => {
     const one = open(connect, { plans: { 'a.md': PLAN }, entries: WORK });
     await one.ask('lit start work');
-    const [record] = one.files()[0];
+    const [record] = one.files().find(([path]) => path.includes('/projects/'));
     writeFileSync(record, 'broken');
     assert.match(await one.ask('lit now'), /damaged.*"lit cancel"/su);
     const two = open(connect, { plans: { 'a.md': PLAN }, entries: WORK });

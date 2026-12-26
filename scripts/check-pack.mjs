@@ -12,7 +12,7 @@ const run = (program, ...words) => {
 };
 const FOLDERS = ['agents', 'bin', 'extensions', 'lib', 'skills'];
 const PAGES = ['CHANGELOG.md', 'LICENSE', 'README.md', 'README_ko-KR.md', 'package.json'];
-const LIMIT = 320 * 1024;
+const LIMIT = 336 * 1024;
 
 const [{ files, size }] = JSON.parse(run('npm', 'pack', '--dry-run', '--json', '--ignore-scripts'));
 const packed = new Set(files.map(({ path }) => path));
