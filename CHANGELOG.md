@@ -15,6 +15,7 @@ Not published yet. The first version, for pi and oh-my-pi:
   clock is set back during a run, every script the run starts is read, also one that looks older than the run.
   A name that the command itself gave to another program, by an alias, `hash` or a new `PATH`, is judged by that program.
   A script that is named through `$PWD` is judged like the same script named by `./`. Where the command changes `PWD`, it waits.
+  A script the run wrote is also read when its name is one that every JavaScript object has, such as `constructor`.
 - `lit handoff`; the plan's current row comes back after the conversation was shortened.
 - A card above the input that moves while the agent works and shows the step, the running tool, the helpers, the skills, the next
   row and what waits for you; a review from five sides; and `lit doctor`.

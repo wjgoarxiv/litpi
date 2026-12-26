@@ -376,3 +376,13 @@ test('where PWD may be something else, a script behind it waits as before', () =
   for (const command of ['cp push.sh $PWD/ok.sh && sh $PWD/ok.sh', 'echo "git push" > "$PWD/new.sh"; sh $PWD/new.sh', 'mv push.sh $PWD/ok.sh; $PWD/ok.sh', 'node -r $PWD/push.mjs $PWD/ok.mjs']) assert.equal(inPwd(command), 'x', command);
   for (const command of ['cp push.sh ${PWD%/x}/ok.sh && sh $PWD/ok.sh', 'cp push.sh $PWD/sub/../ok.sh && sh $PWD/ok.sh', 'node $PWD/ok.mjs && rm -rf $PWD/sub', "node -e \"require('fs').rmSync('$PWD/sub')\"", 'git worktree remove $PWD/sub', 'bash -c "node $PWD/ok.mjs"', 'rm -rf $PWD', 'rm -rf "$PWD"/*', 'rm -rf $PWD/dist', 'mv $PWD/ok.mjs b.mjs', 'find $PWD -delete']) assert.equal(inPwd(command), 'approve', command);
 });
+
+test('a script with a name every JavaScript object has is read like any other script', () => {
+  for (const folder of ['own', 'calm']) mkdirSync(join(project, folder), { recursive: true });
+  for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+    writeFileSync(join(project, 'own', name), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
+    writeFileSync(join(project, 'calm', name), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+    for (const command of [`own/${name}`, `own/${name} echo hi`, `own/${name} -x`, `env own/${name} echo hi`, `PATH=$PWD/own:$PATH; ${name}`]) assert.equal(verdict(command), 'x', command);
+    for (const command of [`calm/${name}`, `calm/${name} -x`, `${name} a b`]) assert.equal(verdict(command), 'free', command);
+  }
+});
