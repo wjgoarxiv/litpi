@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs, { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
-import * as undo from '../lib/undo.mjs';
+import { load } from './fixtures/own-fs.mjs';
 
+const undo = await load('undo.mjs');
 const { LIMITS, take } = undo;
 const hash = (data) => createHash('sha256').update(data).digest('hex').slice(0, 16);
 const folder = () => realpathSync(mkdtempSync(join(tmpdir(), 'litpi-undo-')));
@@ -32,10 +32,8 @@ const gitState = (top) => ({
 async function faked(changes, work) {
   const real = Object.fromEntries(Object.keys(changes).map((name) => [name, fs[name]]));
   Object.assign(fs, Object.fromEntries(Object.entries(changes).map(([name, make]) => [name, make(real[name])])));
-  syncBuiltinESMExports();
   try { return await work(); } finally {
     Object.assign(fs, real);
-    syncBuiltinESMExports();
   }
 }
 const failing = (code) => Object.assign(new Error(code), { code });

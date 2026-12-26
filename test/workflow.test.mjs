@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { openRows, readRows, skipRow } from '../lib/plan.mjs';
 import { readState, stateDir, updateState } from '../lib/state.mjs';
-import { createWorkflow } from '../lib/workflow.mjs';
+import { load } from './fixtures/own-fs.mjs';
 
+const { createWorkflow } = await load('workflow.mjs');
 const PLAN = '# Goal\n\n- [x] 1. First\n- [ ] 2. Second\n  Check: `true`\n- [ ] 3. Third\n';
 const PUSH = 'git push origin main';
 
@@ -169,13 +169,11 @@ test('a step is not run when another program settles it while its start is being
       }
       real(from, to);
     };
-    syncBuiltinESMExports();
     try {
       const { work } = await raw('lit approve x 1', () => {});
       await work;
     } finally {
       fs.linkSync = real;
-      syncBuiltinESMExports();
     }
     assert.equal(first, false, name);
     assert.deepEqual(ran, [], name);
@@ -825,10 +823,8 @@ test('an undo that stops says where the files are, and goes on later', async () 
   const real = fs.copyFileSync;
   let calls = 0;
   fs.copyFileSync = (...args) => { calls += 1; if (calls === 2) throw Object.assign(new Error('x'), { code: 'ENOSPC' }); return real(...args); };
-  syncBuiltinESMExports();
   try { await type('lit undo yes'); } finally {
     fs.copyFileSync = real;
-    syncBuiltinESMExports();
   }
   assert.match(said.at(-1), /the undo stopped: the disk is full\. 1 file.*put-aside.*"lit undo"/su);
   assert.ok(said.at(-1).includes(readdirSync(join(home, 'put-aside'))[0]));
@@ -887,11 +883,9 @@ test('a picture that takes a while says what it is waiting for', async () => {
   const all = setup();
   const real = fs.copyFileSync;
   fs.copyFileSync = (...args) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 6); return real(...args); };
-  syncBuiltinESMExports();
   for (let i = 0; i < 350; i += 1) writeFileSync(join(all.cwd, `f${i}`), '');
   try { await all.open().ask('lit start work'); } finally {
     fs.copyFileSync = real;
-    syncBuiltinESMExports();
   }
   assert.deepEqual(all.said.map((text) => /copying the files/u.test(text)), [true, false]);
 });

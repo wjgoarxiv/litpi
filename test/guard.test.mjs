@@ -321,3 +321,58 @@ test('a name that the command gave to another program is judged by that program'
     'export PATH=$PWD/own:$PATH; echo @', 'export PATH; ls @', 'grep -n "PATH=own" @',
   ]);
 });
+/** A second project for `$PWD`: in each folder an `ok` and a `push` script for each program, and in `sub` only the harmless ones. */
+const pwd = join(box, 'pwd');
+for (const folder of ['pwd/.git', 'pwd/sub', 'pwd/with space', 'pwd/pushes']) mkdirSync(join(box, folder), { recursive: true });
+writeFileSync(join(pwd, '.git/HEAD'), 'ref: refs/heads/a\n');
+for (const [name, fine, bad] of [['mjs', 'console.log(1);\n', "import { spawnSync } from 'node:child_process';\nspawnSync('git', ['push']);\n"], ['py', 'print(1)\n', "import subprocess\nsubprocess.run(['git', 'push'])\n"], ['sh', '#!/bin/sh\necho 1\n', '#!/bin/sh\ngit push\n']]) {
+  for (const folder of ['', 'sub', 'with space']) writeFileSync(join(pwd, folder, `ok.${name}`), fine);
+  for (const folder of ['', 'pushes', 'with space']) writeFileSync(join(pwd, folder, `push.${name}`), bad);
+}
+const inPwd = (command, more = {}) => verdict(command, { cwd: pwd, project: pwd, ...more });
+const NOT_NAMED = /it runs a script this check cannot name|the program is not written out/u;
+test('a script named through $PWD is judged like the one named by ./', () => {
+  for (const [program, end] of [['node ', 'mjs'], ['python3 ', 'py'], ['sh ', 'sh'], ['bash ', 'sh'], ['', 'sh'], ['env -C sub node ', 'mjs'], ['find . -execdir node ', 'mjs'], ['echo a | xargs node ', 'mjs']]) {
+    for (const [name, wanted] of [['ok', 'free'], ['push', 'x'], ['gone', 'free']]) {
+      for (const way of ['./#', '$PWD/#', '${PWD}/#', '"$PWD"/#', '"${PWD}"/#', '"$PWD/#"', '"${PWD}/#"']) {
+        const command = `${program}${way.replace('#', () => `${name}.${end}`)}${program.startsWith('find') ? ' \\;' : ''}`;
+        assert.equal(inPwd(command), wanted, command);
+      }
+    }
+  }
+  assert.equal(inPwd('for n in ok push; do node "$PWD/$n.mjs"; done'), 'x');
+  assert.equal(inPwd('for n in ok other; do node "$PWD/$n.mjs"; done'), 'free');
+  assert.equal(inPwd('node $PWD/*.mjs'), inPwd('node ./*.mjs'));
+  assert.equal(inPwd('git -C sub bisect run node $PWD/push.mjs'), 'x');
+  assert.equal(inPwd('npm --prefix sub exec -- node $PWD/push.mjs'), 'x');
+});
+test('$PWD is the folder that the shell is in by then', () => {
+  for (const [command, wanted] of [
+    ['cd pushes && node $PWD/push.mjs', 'x'], ['cd sub && node $PWD/ok.mjs', 'free'], ['cd pushes; node "$PWD/push.mjs"', 'x'], ['cd sub && node "$PWD/ok.mjs"', 'free'],
+    ['(cd sub && ls); node $PWD/push.mjs', 'x'], ['cd pushes || true; node $PWD/push.mjs', 'x'], ['cd gone; node $PWD/push.mjs', 'x'], ['cd gone || cd pushes; node $PWD/push.mjs', 'x'], ['cd sub && cd .. && node $PWD/push.mjs', 'x'],
+    ['env -C pushes node $PWD/ok.mjs', 'free'], ['env -C sub node $PWD/push.mjs', 'x'],
+  ]) assert.equal(inPwd(command), wanted, command);
+  assert.notEqual(inPwd('cd sub && node $PWD/../push.mjs'), 'free');
+  assert.equal(inPwd('node "$PWD/ok.mjs"', { cwd: join(pwd, 'with space') }), 'free');
+  assert.equal(inPwd('node "$PWD/push.mjs"', { cwd: join(pwd, 'with space') }), 'x');
+  assert.equal(inPwd('node $PWD/ok.mjs', { cwd: join(pwd, 'with space') }), 'approve'); // the shell makes two words of it
+  assert.equal(inPwd("node '$PWD/ok.mjs'"), inPwd("node './$PWD/ok.mjs'")); // a file in a folder of that name
+});
+test('where PWD may be something else, a script behind it waits as before', () => {
+  for (const command of [
+    'PWD=/x node $PWD/ok.mjs', 'PWD=/x; node $PWD/ok.mjs', 'PWD+=/x; node $PWD/ok.mjs', 'export PWD=/x; node $PWD/ok.mjs', 'export "P"WD=/x; node $PWD/ok.mjs', 'read PWD < a; node $PWD/ok.mjs', 'read -r a PWD < a; node $PWD/ok.mjs',
+    'for PWD in /x; do node $PWD/ok.mjs; done', 'unset PWD; node $PWD/ok.mjs', 'printf -v PWD /x; node $PWD/ok.mjs', 'declare -n r=PWD; r=/x; node $PWD/ok.mjs', 'echo $((PWD=5)); node $PWD/ok.mjs', 'env -u PWD node $PWD/ok.mjs',
+    'export "$X"; node $PWD/ok.mjs', 'read "$X" < a; node $PWD/ok.mjs', 'export P{WD,}=/x; node $PWD/ok.mjs', 'for i in 1 2; do node $PWD/ok.mjs; PWD=/x; done', "eval 'PWD=/x'; node $PWD/ok.mjs", '. ./ok.sh; node $PWD/ok.mjs', "alias go='cd sub'; go; node $PWD/ok.mjs",
+    'cd "$X" && node $PWD/ok.mjs', 'cd "$X"; node $PWD/ok.mjs', 'cd -; node $PWD/ok.mjs', 'cd sub pushes; node $PWD/ok.mjs', 'pushd sub; pushd; node $PWD/ok.mjs', 'popd; node $PWD/ok.mjs', 'CDPATH=/x; cd sub; node $PWD/ok.mjs', 'HOME=/x; cd; node $PWD/ok.mjs',
+    'for d in sub pushes; do node $PWD/ok.mjs; cd $d; done', 'f() { node $PWD/ok.mjs; }; cd sub; f', 'function f { node $PWD/ok.mjs; }; cd sub; f', '! cd sub && node $PWD/ok.mjs', 'env cd sub && node $PWD/ok.mjs', 'IFS=/; node $PWD/ok.mjs',
+    'node $PWDX/ok.mjs', 'node $OLDPWD/ok.mjs', 'node ${PWD%/*}/ok.mjs', 'node ${PWD:-/x}/ok.mjs', 'node ${PWD/a/b}/ok.mjs', 'node $PWD:h/ok.mjs', 'node "$PWD[1]/ok.mjs"', 'node $PWD/$X/ok.mjs',
+    "sh -c 'node $PWD/ok.mjs'", "env -C sub sh -c 'node $PWD/push.mjs'",
+  ]) {
+    const answer = checkCall('bash', { command }, { ...where, cwd: pwd, project: pwd });
+    assert.equal(answer?.tier, 'approve', command);
+    assert.match(answer.reason, NOT_NAMED, command);
+  }
+  // What the line itself writes counts, and no step but a script runs that waited before.
+  for (const command of ['cp push.sh $PWD/ok.sh && sh $PWD/ok.sh', 'echo "git push" > "$PWD/new.sh"; sh $PWD/new.sh', 'mv push.sh $PWD/ok.sh; $PWD/ok.sh', 'node -r $PWD/push.mjs $PWD/ok.mjs']) assert.equal(inPwd(command), 'x', command);
+  for (const command of ['cp push.sh ${PWD%/x}/ok.sh && sh $PWD/ok.sh', 'cp push.sh $PWD/sub/../ok.sh && sh $PWD/ok.sh', 'node $PWD/ok.mjs && rm -rf $PWD/sub', "node -e \"require('fs').rmSync('$PWD/sub')\"", 'git worktree remove $PWD/sub', 'bash -c "node $PWD/ok.mjs"', 'rm -rf $PWD', 'rm -rf "$PWD"/*', 'rm -rf $PWD/dist', 'mv $PWD/ok.mjs b.mjs', 'find $PWD -delete']) assert.equal(inPwd(command), 'approve', command);
+});
