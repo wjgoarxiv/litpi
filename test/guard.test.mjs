@@ -386,3 +386,35 @@ test('a script with a name every JavaScript object has is read like any other sc
     for (const command of [`calm/${name}`, `calm/${name} -x`, `${name} a b`]) assert.equal(verdict(command), 'free', command);
   }
 });
+
+test('a script is read in every folder its step may run in, and under the new path a link or a copy gives it', () => {
+  for (const folder of ['own', 'src']) mkdirSync(join(project, folder), { recursive: true });
+  writeFileSync(join(project, 'own', 'ship'), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
+  writeFileSync(join(project, 'own', 'ship.mjs'), "import { spawnSync } from 'node:child_process';\nspawnSync('git', ['push', 'origin', 'main']);\n");
+  writeFileSync(join(project, 'own', 'calm'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+  for (const command of [
+    '(cd src); own/ship',
+    '(cd src) && own/ship',
+    '(cd src); node own/ship.mjs',
+    'cd src | cat; own/ship',
+    'false && cd src; own/ship',
+    'cd nosuch; own/ship',
+    'pushd src; popd; own/ship',
+    "sh -c '(cd src); own/ship'",
+    'ln -s ship own/l; own/l',
+    'ln own/ship own/l; own/l',
+    'ln -s $PWD/own/ship l; ./l',
+    'ln -s own o; o/ship',
+    'cp -r own o; o/ship',
+    'mv own/ship src/; src/ship',
+    'ln -st src ../own/ship; src/ship',
+  ]) assert.notEqual(verdict(command), 'free', command);
+  for (const command of [
+    '(cd src); own/calm',
+    '(cd src && ls); ls own',
+    'cd src && ls; cd .. && own/calm',
+    'ln -s own/calm l; ./l',
+    'ln -s own o; o/calm',
+    'cp own/ship src/; own/calm',
+  ]) assert.equal(verdict(command), 'free', command);
+});
