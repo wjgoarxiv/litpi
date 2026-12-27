@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { exec } from '../lib/exec.mjs';
+import { bash, exec } from '../lib/exec.mjs';
 
 const alive = (id) => {
   try { process.kill(id, 0); return true; } catch { return false; }
@@ -23,4 +23,14 @@ test('something left in the background does not hold the answer back', async () 
   assert.equal(code, 0);
   assert.ok(Date.now() - start < 3000);
   process.kill(Number(output));
+});
+test("on Windows a step runs in Git's bash, not in the one of the Linux subsystem", () => {
+  const has = (...files) => (file) => files.includes(file);
+  const system = 'C:\\Windows\\System32';
+  const git = 'C:\\Program Files\\Git';
+  const windows = (exists, path = `${system};${git}\\cmd`) => bash({ platform: 'win32', path, exists });
+  assert.equal(windows(has(`${system}\\bash.exe`, `${git}\\cmd\\git.exe`, `${git}\\bin\\bash.exe`)), `${git}\\bin\\bash.exe`);
+  assert.equal(windows(has('D:\\msys\\bash.exe'), 'D:\\msys'), 'D:\\msys\\bash.exe');
+  assert.equal(windows(has(`${system}\\bash.exe`)), null);
+  assert.equal(bash({ platform: 'linux' }), 'bash');
 });
