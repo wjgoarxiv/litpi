@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0
+## 0.1.0 - 2026-12-29
 
-Not published yet. The first version, for pi and oh-my-pi:
+First public version. It works in pi and in oh-my-pi:
 
 - `lit <task>` and 30 more words that each open one skill. `lit help` lists them.
 - `lit plan` and `lit start work`: a plan file with rows that the agent works through, with a check for each row.
@@ -17,7 +17,14 @@ Not published yet. The first version, for pi and oh-my-pi:
   A script that is named through `$PWD` is judged like the same script named by `./`. Where the command changes `PWD`, it waits.
   A script the run wrote is also read when its name is one that every JavaScript object has, such as `constructor`.
   A script is read in the folder where it really runs: after `env -C`, in a function, after `eval` and behind a link.
+- In oh-my-pi the guard also reads what does not go through the shell: a commit of the `commit` helper follows the plan like
+  `git commit`, and writing through `ssh://`, a debugger start, a rename out of the project, and clicks on web pages other than
+  your own local ones are judged too.
 - An approved step that reaches its time limit ends with everything it started, on Windows too.
+- `npx @litfamily/litpi install` puts LitPi into pi, oh-my-pi or both by their own commands, after it showed them. `update`,
+  `uninstall` and `doctor` go with it, and `install --agent` prints a guide for a coding agent.
+- 17 more skills for decks, documents, figures, films, web pages and 3D scenes, added only after a yes: offered once at the end
+  of the install, or one at a time in a session. `extensions update` and `remove` touch only what LitPi added.
 - `lit handoff`; the plan's current row comes back after the conversation was shortened.
 - A card above the input that moves while the agent works and shows the step, the running tool, the helpers, the skills, the next
   row and what waits for you; a review from five sides; and `lit doctor`.

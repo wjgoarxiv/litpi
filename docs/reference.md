@@ -80,6 +80,9 @@ words. It does not open the test files that a test runner finds by itself. It is
 well, and a program built to hide what it does can get past it. Of other agent programs it sees only the command that
 starts them, not what they do. Without a running plan it does nothing, and it never holds a command you type yourself.
 
+In oh-my-pi it also reads the cells, the `commit` helper, the debugger, renames and clicks on web pages. Tools of an MCP server
+that you added pass in both programs, whatever they do.
+
 ### When a run goes wrong
 
 When a plan starts, LitPi first copies the project's files to a place of its own. If you do not like the result, type:
@@ -138,6 +141,9 @@ the labels. After an update of LitPi, quit the program and start it again; `/rel
 
 - `plans/` and `HANDOFF.md` in your project, when you ask for a plan or a note.
 - `~/.litpi`, which holds the state of a running plan, outside your project. In it, `pictures` has the copies for `lit undo`, and
-  `put-aside` the files an undo moved away. LitPi never empties `put-aside`; delete what you no longer need.
+  `put-aside` the files an undo moved away and the added skills you had changed. LitPi never empties `put-aside`; delete what
+  you no longer need. `extensions.json` lists the skills LitPi added, or that you did not want them.
+- `~/.agents/skills`, one folder for each skill you said yes to.
+- pi and oh-my-pi keep the package itself where they keep every package. The installer calls their own commands for that.
 
 LitPi has no dependencies, runs no install script and sends nothing anywhere by itself.

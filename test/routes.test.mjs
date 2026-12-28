@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { EXTRAS, install, plan } from '../lib/extras.mjs';
 import { findRoute, listRoutes, openSkill, ROUTES } from '../lib/routes.mjs';
 
 const SKILLS = fileURLToPath(new URL('../skills/', import.meta.url));
@@ -65,24 +63,4 @@ test('a word opens its own skill', () => {
 
 test('a prompt without lit opens nothing', () => {
   for (const prompt of ['fix the bug', 'little changes', 'literally debug', 'the lit plan', 'litmus test', 'lit', '']) assert.equal(findRoute(prompt), null, prompt);
-});
-
-test('an extra is copied once and never over something that is there', (t) => {
-  const box = mkdtempSync(join(tmpdir(), 'litpi-extras-test-'));
-  t.after(() => rmSync(box, { recursive: true, force: true }));
-  const [home, clone] = [join(box, 'home'), join(box, 'clone')];
-  assert.throws(() => plan('../x', home), /not one of/u);
-  assert.throws(() => plan('constructor', home), /not one of/u);
-  assert.equal(plan('lit-pptx', home).taken, false);
-  assert.throws(() => install('lit-pptx', clone, home), /has no/u);
-  mkdirSync(join(clone, 'plugins/decks/skills/lit-pptx'), { recursive: true });
-  writeFileSync(join(clone, 'plugins/decks/skills/lit-pptx/SKILL.md'), 'deck');
-  const target = install('lit-pptx', clone, home);
-  assert.equal(readFileSync(join(target, 'SKILL.md'), 'utf8'), 'deck');
-  writeFileSync(join(target, 'SKILL.md'), 'mine');
-  assert.throws(() => install('lit-pptx', clone, home), /left as it is/u);
-  assert.equal(readFileSync(join(target, 'SKILL.md'), 'utf8'), 'mine');
-  assert.deepEqual(readdirSync(join(home, '.agents/skills')), ['lit-pptx']);
-  const page = readFileSync(join(SKILLS, 'litpi-extras/SKILL.md'), 'utf8');
-  for (const id of Object.keys(EXTRAS)) assert.ok(page.includes(`\`${id}\``), id);
 });

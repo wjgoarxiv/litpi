@@ -47,16 +47,27 @@ oh-my-pi에는 도우미 기능이 원래 있습니다. 거기서는 LitPi가 �
 ## 설치
 
 Node.js 22.19 이상, git, bash, 그리고 모델에 로그인된 pi나 oh-my-pi가 필요합니다. macOS에서 pi 1.11.0과 oh-my-pi 19.8.10으로
-확인했습니다.
-
-아직 npm에 올리지 않아서 폴더에서 바로 넣습니다. 이 저장소를 `/path/to/litpi`에 받아 두었다면 이렇게 합니다.
+확인했습니다. 윈도우에서는 Git for Windows의 bash가 필요하고, 아직 전체를 확인하지는 못했습니다.
 
 ```bash
-pi install /path/to/litpi
-omp plugin install /path/to/litpi   # oh-my-pi에서
+npx @litfamily/litpi@latest install
 ```
 
+pi와 oh-my-pi가 있는지 찾아보고, 실행할 명령을 먼저 보여 줍니다. 모두 두 프로그램에 원래 있는 명령(`pi install`,
+`omp plugin install`)입니다. 그다음 어느 쪽에 넣을지, 인수인계 메모를 에이전트가 스스로 쓰게 할지, 발표 자료와 문서, 영상을 만드는
+스킬도 넣을지 묻습니다. 엔터를 치면 기본값으로 넘어갑니다. `npx @litfamily/litpi@latest install --dry-run`은 명령만 보여 줍니다.
+지금 pi가 폴더에 있는 LitPi를 쓰고 있다면 npm 패키지로 바꿔 줍니다.
+
 프로그램을 다시 켜고 `lit doctor`를 쳐 보세요. LitPi에 필요한 것을 하나씩 살피고, 없는 것을 알려 줍니다.
+
+**에이전트에게 맡겨도 됩니다.** 코딩 에이전트에 이렇게 붙여 넣으세요.
+
+```text
+"npx @litfamily/litpi@latest install --agent"를 실행하고 거기 나온 안내를 따라 줘. 설치하기 전에 계획을 보여 주고 나에게 물어봐.
+```
+
+에이전트는 `--dry-run`으로 먼저 살펴보고 물어본 뒤, 그러라고 하면 `npx @litfamily/litpi@latest install --yes`를 실행합니다. 추가 스킬은
+따로 허락해야 넣습니다.
 
 ## 빠른 시작
 
@@ -124,25 +135,36 @@ lit plan export 명령에 --json 옵션을 넣고 테스트도 써 줘
   일의 범위입니다.
 - **보호 장치는 안전망입니다.** 좋은 뜻으로 일하는 에이전트의 실수를 막으려고 만들었습니다. 하는 일을 일부러 숨긴 프로그램은
   빠져나갈 수 있고, 도는 계획이 없으면 아무 일도 하지 않습니다. [무엇을 읽는지](./docs/reference_ko-KR.md#보호-장치가-읽는-것)
+  · [빠져나가는 길을 찾았다면](./SECURITY.md)
 - **되돌리기는 이 컴퓨터까지입니다.** 파일은 되돌아가지만 커밋은 남고, 이미 나간 push도 그대로입니다.
 - **토큰을 씁니다.** 에이전트가 계획서와 안내서를 읽고, 큰 변경을 검토하는 도우미는 저마다 세션 하나씩을 씁니다.
 
 ## 확장
 
-발표 자료, 워드와 엑셀 파일, 그림, 웹페이지, 영상은 따로 모아 둔
+발표 자료, 워드와 엑셀 파일, 그림, 웹페이지, 영상, 3D 장면은 따로 모아 둔
 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에서 가져옵니다. 이런 것을 부탁하면 에이전트가 무엇을 어디에
-넣을지 먼저 말하고, 그러라고 답한 뒤에만 넣습니다.
+넣을지 먼저 말하고, 그러라고 답한 뒤에만 넣습니다. 직접 넣어도 됩니다.
+
+```bash
+npx @litfamily/litpi@latest extensions list                   # 스킬 17개와 지금 있는 것
+npx @litfamily/litpi@latest extensions install lit-docx       # 하나만
+npx @litfamily/litpi@latest extensions install --all --yes    # 전부, 약 40 MB
+```
+
+`~/.agents/skills`에 들어가고, 이 폴더를 읽는 다른 에이전트 프로그램에서도 보입니다. `extensions update`와 `extensions remove`는 LitPi가
+넣은 것만 건드립니다. 그중 직접 고친 것은 `~/.litpi/put-aside`로 옮겨 두고, 원래 있던 폴더는 그대로 둡니다.
 
 ## 점검, 업데이트, 제거
 
 ```bash
-node /path/to/litpi/bin/litpi.mjs doctor   # 모두 제자리에 있나?
-pi remove /path/to/litpi                   # pi에서 빼기
-omp plugin uninstall @litfamily/litpi      # oh-my-pi에서 빼기
+npx @litfamily/litpi@latest doctor      # 모두 제자리에 있나?
+npx @litfamily/litpi@latest update      # 새 버전으로 바꾸기
+npx @litfamily/litpi@latest uninstall   # pi와 oh-my-pi에서 빼기
 ```
 
-업데이트하려면 폴더를 새것으로 바꾸고 프로그램을 다시 켜세요. 딸려 오는 패키지와 설치 스크립트가 없고, LitPi가 스스로 어딘가로
-보내는 것도 없습니다. [무엇을 어디에 쓰는지](./docs/reference_ko-KR.md#litpi가-쓰는-곳)
+업데이트한 뒤에는 프로그램을 끝내고 다시 켜세요. `uninstall`을 해도 계획서, `~/.litpi`, 추가한 스킬은 남고, 무엇이 남았는지 알려
+줍니다. 딸려 오는 패키지와 설치 스크립트가 없고, LitPi가 스스로 어딘가로 보내는 것도 없습니다.
+[무엇을 어디에 쓰는지](./docs/reference_ko-KR.md#litpi가-쓰는-곳)
 
 ## 더 알아보기
 
@@ -155,7 +177,7 @@ omp plugin uninstall @litfamily/litpi      # oh-my-pi에서 빼기
 
 ## LitFamily
 
-LitPi는 LitFamily에 속합니다. 코딩 에이전트마다 하나씩 만든 추가 기능 모음이고, 저마다 따로 쓸 수 있습니다.
+LitPi는 LitFamily에 속합니다. 코딩 에이전트를 위한 추가 기능 모음이고, 저마다 따로 쓸 수 있습니다.
 [LitFamily 페이지](https://github.com/wjgoarxiv/litfamily)에서 다른 제품을 나란히 볼 수 있습니다.
 
-LitPi는 [MIT 라이선스](./LICENSE)로 배포합니다.
+LitPi는 [MIT 라이선스](./LICENSE)로 배포합니다. 이름과 로고는 [상표 안내](./TRADEMARK.md)를 따릅니다.

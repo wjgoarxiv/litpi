@@ -1,16 +1,52 @@
 #!/usr/bin/env node
-// The same answers as `lit doctor` and `lit help`, for when the agent program itself does not start.
+// Puts LitPi into pi and oh-my-pi and takes it out again. It also answers `lit doctor` and `lit help` when the agent
+// program itself does not start.
+import { parseArgs } from 'node:util';
+import { GUIDE } from '../lib/agent-guide.mjs';
 import { examine, report, VERSION } from '../lib/doctor.mjs';
+import { extensions, USAGE } from '../lib/extras.mjs';
+import { RUN } from '../lib/hosts.mjs';
 import { listRoutes } from '../lib/routes.mjs';
+import { setup } from '../lib/setup.mjs';
+
+const HELP = `usage: ${RUN} <command>
+
+  install     add LitPi to pi, oh-my-pi or both   [--pi] [--omp] [--dry-run] [--yes] [--auto-handoff <1-95|off>]
+  install --agent   print a guide for a coding agent that installs LitPi for you
+  update      bring the newest LitPi              [--pi] [--omp] [--dry-run]
+  uninstall   take LitPi out                      [--pi] [--omp] [--dry-run]
+  doctor      what LitPi needs, and what is there [--json]
+  list        every lit word
+  ${USAGE}
+  --version
+
+LitPi itself works inside pi or oh-my-pi. Type "lit help" there.`;
+const SETUP = ['pi', 'omp', 'dry-run', 'yes'];
+const COMMANDS = {
+  install: [[...SETUP, 'agent', 'auto-handoff'], ({ agent, ...flags }) => (agent ? console.log(GUIDE) : setup('install', flags))],
+  update: [SETUP, (flags) => setup('update', flags)],
+  uninstall: [SETUP, (flags) => setup('uninstall', flags)],
+  doctor: [['json'], ({ json }) => {
+    const lines = examine({ cwd: process.cwd() });
+    console.log(json ? JSON.stringify({ version: VERSION, lines: lines.map(([state, text]) => ({ state, text })) }, null, 2) : report(lines));
+    return lines.some(([state]) => state === 'fail') ? 1 : 0;
+  }],
+  list: [[], () => console.log(listRoutes())],
+  extensions: [['all', 'yes', 'dry-run', 'from'], (flags, words) => extensions(words, flags)],
+};
 
 const [word = 'help', ...more] = process.argv.slice(2);
-if (word === 'doctor' && more.length === 0) {
-  const lines = examine({ cwd: process.cwd() });
-  console.log(report(lines));
-  if (lines.some(([state]) => state === 'fail')) process.exitCode = 1;
-} else if (word === 'list' && more.length === 0) console.log(listRoutes());
-else if (['--version', '-v'].includes(word)) console.log(VERSION);
-else {
-  console.log('usage: litpi doctor | list | --version\n\nLitPi itself works inside pi or oh-my-pi. Type "lit help" there.');
-  if (!['help', '--help', '-h'].includes(word)) process.exitCode = 1;
+try {
+  if (['help', '--help', '-h'].includes(word) || more.includes('--help') || more.includes('-h')) console.log(HELP);
+  else if (['--version', '-v'].includes(word)) console.log(VERSION);
+  else if (!Object.hasOwn(COMMANDS, word)) throw new Error(`"${word}" is not a command\n\n${HELP}`);
+  else {
+    const [flags, go] = COMMANDS[word];
+    const options = Object.fromEntries(flags.map((flag) => [flag, { type: ['from', 'auto-handoff'].includes(flag) ? 'string' : 'boolean' }]));
+    const { values, positionals } = parseArgs({ args: more, options, allowPositionals: word === 'extensions' });
+    process.exitCode = (await go(values, positionals)) ?? 0;
+  }
+} catch (error) {
+  console.error(`litpi: ${error.message}`);
+  process.exitCode = 1;
 }

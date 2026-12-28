@@ -47,16 +47,27 @@ oh-my-pi has helpers of its own. There LitPi adds the plan, the waiting list, th
 ## Install
 
 You need Node.js 22.19 or newer, git, bash, and pi or oh-my-pi with a model signed in. LitPi was checked with pi 1.11.0
-and oh-my-pi 19.8.10 on macOS.
-
-LitPi is not on npm yet, so it is added from a folder. With a copy of this repository in `/path/to/litpi`:
+and oh-my-pi 19.8.10 on macOS. On Windows it needs the bash of Git for Windows, and it has not been checked there as a whole.
 
 ```bash
-pi install /path/to/litpi
-omp plugin install /path/to/litpi   # for oh-my-pi
+npx @litfamily/litpi@latest install
 ```
 
+It looks for pi and oh-my-pi and shows the commands it is going to run, which are the programs' own (`pi install`,
+`omp plugin install`). Then it asks which of the two you want, whether the agent should write a handoff note by itself, and
+whether to add the skills for decks, documents and films. Press Enter for the usual answer. `npx @litfamily/litpi@latest install --dry-run`
+only shows the commands. If pi runs LitPi from a folder now, the published package takes its place.
+
 Start the program again and type `lit doctor`. It lists what LitPi needs and names what is missing.
+
+**Let your agent do it.** Paste this into a coding agent:
+
+```text
+Run "npx @litfamily/litpi@latest install --agent" and follow the guide it prints. Show me the plan and ask before you install.
+```
+
+It looks first with `--dry-run`, asks you, and after your yes runs `npx @litfamily/litpi@latest install --yes`. That yes does not cover
+the extra skills; they need their own.
 
 ## Quick start
 
@@ -126,25 +137,36 @@ changes nothing in the plan, LitPi pauses, so it cannot go round in circles.
   what may happen without you.
 - **The guard is a safety net.** It is made for an agent that means well. A program built to hide what it does can get
   past it, and without a running plan it does nothing. [What it reads](./docs/reference.md#what-the-guard-reads)
+  · [Report a way past it](./SECURITY.md)
 - **Undo ends at your computer.** Files go back; a commit stays, and so does a push.
 - **It uses tokens.** The agent reads a plan and its instructions, and each helper of a large review is a session of its own.
 
 ## Extensions
 
-Decks, Word and Excel files, figures, web pages and films come from a separate collection,
+Decks, Word and Excel files, figures, web pages, films and 3D scenes come from a separate collection,
 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). When you ask for one, the agent says what it would add
-and where, and adds it only after your yes.
+and where, and adds it only after your yes. You can also add them yourself:
+
+```bash
+npx @litfamily/litpi@latest extensions list                   # the 17 skills, and which are there
+npx @litfamily/litpi@latest extensions install lit-docx       # one of them
+npx @litfamily/litpi@latest extensions install --all --yes    # all, about 40 MB
+```
+
+They go to `~/.agents/skills`, which other agent programs read too. `extensions update` and `extensions remove` touch only
+what LitPi put there. A copy you changed is moved to `~/.litpi/put-aside`, and a folder of your own stays as it is.
 
 ## Check, update, remove
 
 ```bash
-node /path/to/litpi/bin/litpi.mjs doctor   # is everything in place?
-pi remove /path/to/litpi                   # take it out of pi
-omp plugin uninstall @litfamily/litpi      # take it out of oh-my-pi
+npx @litfamily/litpi@latest doctor      # is everything in place?
+npx @litfamily/litpi@latest update      # bring the newest version
+npx @litfamily/litpi@latest uninstall   # take it out of pi and oh-my-pi
 ```
 
-To update, replace the folder and start the program again. LitPi has no dependencies, runs no install script and sends
-nothing anywhere by itself. [What it writes, and where](./docs/reference.md#what-it-writes)
+After an update, quit the program and start it again. `uninstall` leaves your plans, `~/.litpi` and the added skills, and
+says so. LitPi has no dependencies, runs no install script and sends nothing anywhere by itself.
+[What it writes, and where](./docs/reference.md#what-it-writes)
 
 ## Learn more
 
@@ -157,7 +179,7 @@ nothing anywhere by itself. [What it writes, and where](./docs/reference.md#what
 
 ## LitFamily
 
-LitPi belongs to LitFamily, a set of add-ons that each work on their own and are made for one coding agent. The
+LitPi belongs to LitFamily, a set of add-ons for coding agents that each work on their own. The
 [LitFamily page](https://github.com/wjgoarxiv/litfamily) shows the others side by side.
 
-LitPi is released under the [MIT license](./LICENSE).
+LitPi is released under the [MIT license](./LICENSE). The names and logos are covered by the [trademark policy](./TRADEMARK.md).
