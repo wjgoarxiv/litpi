@@ -35,7 +35,7 @@ Here the agent makes the same calls in the same project. The last row of the pla
 | --- | --- | --- |
 | the agent stops with steps left | It waits for your next message | LitPi sends it on to the next open row |
 | it calls a push, a release or a delete outside the project | The command runs | While a plan runs, it waits for your word |
-| it opens a file with secrets | The file is read | While a plan runs, it is refused |
+| it opens a file such as `.env` or a private key | The file is read | While a plan runs, it is refused |
 | it says "done" | You check | Each row names its check, and is ticked after it passed |
 | you do not like the result | You put the files back with git or by hand | `lit undo` shows the list, `lit undo yes` puts them back |
 | the conversation was shortened | You explain where you were | The current row comes back, and `lit handoff` leaves a note |
@@ -46,8 +46,8 @@ oh-my-pi has helpers of its own. There LitPi adds the plan, the waiting list, th
 
 ## Install
 
-You need Node.js 22.19 or newer, git, bash, and pi or oh-my-pi with a model signed in. LitPi was checked with pi 1.11.0
-and oh-my-pi 19.8.10 on macOS. On Windows it needs the bash of Git for Windows, and it has not been checked there as a whole.
+You need Node.js 22.19 or newer, git, bash, and pi or oh-my-pi with a model signed in. LitPi was checked with pi 1.12.0
+and oh-my-pi 19.8.15 on macOS. On Windows it needs the bash of Git for Windows, and it has not been checked there as a whole.
 
 ```bash
 npx @litfamily/litpi@latest install
@@ -117,7 +117,8 @@ A status line under the input shows the model, the context, git, and the five-ho
 
 When a plan starts, LitPi first copies the project's files to a place of its own. Then it reads each command before it
 runs. Editing files, running tests and reading the git history pass. Pushes, releases, tags, commits the plan did not
-announce and deletions outside the project wait for you. Files with secrets are refused.
+announce and deletions outside the project wait for you. Files that LitPi knows by
+their name to hold secrets, such as `.env`, are refused.
 
 | You type | What happens |
 | --- | --- |

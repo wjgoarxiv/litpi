@@ -213,3 +213,11 @@ test('the script of the skill is the same command', () => {
   assert.equal(wrong.status, 1);
   assert.match(wrong.stderr, /not one of/u);
 });
+
+test("a folder of the user's own that appears before the copy stays where it is", async () => {
+  const { call, skills, aside, home } = box();
+  const mine = join(skills, 'lit-docx/SKILL.md');
+  await assert.rejects(call(['install', 'lit-docx'], {}, async () => { put(mine, 'mine\n'); return 'y'; }), /appeared in the meantime and stays as it is/u);
+  assert.equal(readFileSync(mine, 'utf8'), 'mine\n');
+  assert.deepEqual([readdirSync(skills), kept(aside), existsSync(join(home, '.litpi/extensions.json'))], [['lit-docx'], [], false]);
+});

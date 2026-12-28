@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GUIDE } from '../lib/agent-guide.mjs';
 import { examine } from '../lib/doctor.mjs';
+import { HOSTS } from '../lib/hosts.mjs';
 import { setup } from '../lib/setup.mjs';
 import { readState, settingsDir } from '../lib/state.mjs';
 
@@ -208,4 +209,23 @@ test('the guide, the help and both READMEs name the same commands', () => {
 
 test('the percent of the handoff note is one that `lit handoff auto` takes too', async () => {
   for (const wrong of ['0', '96', '4o', '']) await assert.rejects(setup('install', { 'auto-handoff': wrong }, { say() {}, ask: null }), /1 to 95/u, wrong);
+});
+
+test('oh-my-pi keeps its packages elsewhere when its own settings say so', () => {
+  const omp = HOSTS.find(({ program }) => program === 'omp');
+  const home = mkdtempSync(join(tmpdir(), 'litpi-omp-'));
+  const data = join(home, 'data');
+  const at = (folder) => { put(join(folder, 'plugins/node_modules/@litfamily/litpi/package.json'), { name: '@litfamily/litpi', version: folder }); return folder; };
+  const found = (env) => omp.copies(home, env).map(({ version }) => version);
+  const usual = at(join(home, '.omp'));
+  assert.deepEqual(found({ XDG_DATA_HOME: data }), [usual], 'only once the folder is there');
+  const xdg = at(join(data, 'omp'));
+  assert.deepEqual(found({}), [usual]);
+  if (process.platform !== 'win32') assert.deepEqual(found({ XDG_DATA_HOME: data }), [xdg]);
+  assert.deepEqual(found({ XDG_DATA_HOME: data, PI_CODING_AGENT_DIR: join(home, 'agent') }), [usual]);
+  assert.deepEqual(found({ PI_CONFIG_DIR: '.mine' }), [], 'and not the usual place');
+  const mine = at(join(home, '.mine'));
+  assert.deepEqual(found({ PI_CONFIG_DIR: '.mine' }), [mine]);
+  const work = at(join(home, '.omp/profiles/work'));
+  assert.deepEqual([found({ OMP_PROFILE: 'work' }), found({ PI_PROFILE: 'work' }), found({ OMP_PROFILE: '', PI_PROFILE: 'work' }), found({ OMP_PROFILE: 'default' })], [[work], [work], [usual], [usual]]);
 });

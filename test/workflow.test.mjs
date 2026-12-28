@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
@@ -888,4 +888,24 @@ test('a picture that takes a while says what it is waiting for', async () => {
     fs.copyFileSync = real;
   }
   assert.deepEqual(all.said.map((text) => /copying the files/u.test(text)), [true, false]);
+});
+
+test('when the start cannot be saved, nothing runs until the user types again', async (t) => {
+  if (process.getuid?.() === 0) return t.skip('nothing is read-only for root');
+  const { open, home, said, run } = setup();
+  const s1 = open();
+  chmodSync(home, 0o500);
+  try {
+    const told = await s1.ask('lit start work');
+    assert.match(told, /nothing was started[\s\S]*do not start any work/u);
+    assert.match(said.at(-1), /could not start the plan[\s\S]*guard/u);
+    for (const command of [PUSH, 'ls']) assert.match(await s1.bash(command), /could not be started/u, command);
+    assert.equal(await open('s2').bash('ls'), null, 'another session is not concerned');
+    await s1.type('what is the matter?');
+    assert.equal(await s1.bash('ls'), null, 'the user is back and knows it');
+  } finally { chmodSync(home, 0o700); }
+  await s1.type('lit start work');
+  await s1.ask('lit start work');
+  assert.equal(run().status, 'active');
+  assert.match(await s1.bash(PUSH), /parked this as step 1/u);
 });

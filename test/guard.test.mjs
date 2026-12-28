@@ -474,3 +474,11 @@ test('a script is read in the folder where it really runs', (t) => {
     'echo hi > $PWD/z', 'echo hi > "$PWD/sub/../z"', 'cd sub; echo hi > $PWD/../z',
   ]) assert.equal(tier(command), 'free', command);
 });
+
+test('files that usually hold a password or a token are known by their names', () => {
+  for (const name of ['.pypirc', '.git-credentials', '.netrc', 'secrets.json', 'config/secrets.yml', 'secrets.yaml', 'serviceAccountKey.json']) {
+    assert.equal(verdict(`cat ${name}`), 'refuse', name);
+    assert.equal(checkCall('read', { path: name }, where)?.verdict, 'refuse', name);
+  }
+  for (const name of ['secrets.example.json', 'src/secrets.mjs', 'docs/secrets.md', 'cert.pem']) assert.equal(verdict(`cat ${name}`), 'free', name);
+});

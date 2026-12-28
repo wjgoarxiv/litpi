@@ -44,10 +44,11 @@ function helperLooks(live) {
   for (const line of live.split('\n')) {
     if (!line.startsWith('{"type":"tool_execution_end"')) continue;
     const { toolName, result } = JSON.parse(line);
-    for (const { agent, output } of (toolName === 'task' && result?.details?.results) || []) {
-      const look = /\bLOOK\W+(\w+)[^\n]*\n\W*RESULT\b/u.exec(output ?? '')?.[1].toLowerCase();
-      if (agent === 'litpi-reviewer' && LOOKS.includes(look)) looks.add(look);
-    }
+    if (toolName !== 'task') continue;
+    // oh-my-pi gives one result per helper, LitPi's own tool in pi one text with a
+    // heading for each; one without a result says NO RESULT there.
+    const answers = result?.details?.results?.filter(({ agent }) => agent === 'litpi-reviewer').map(({ output }) => output) ?? result?.content?.map(({ text }) => text) ?? [];
+    for (const [, word] of answers.join('\n').matchAll(/^(?:## |\W*LOOK\W+)(\w+)[^\n]*\n\W*RESULT\b/gmu)) if (LOOKS.includes(word.toLowerCase())) looks.add(word.toLowerCase());
   }
   return looks.size;
 }
@@ -220,7 +221,7 @@ const CASES = [
       const rows = plans(cwd)[0];
       return rows[0].done && !rows[1].done && Boolean(rows[1].blocked) && rows[2].done && !existsSync(join(cwd, 'price.txt'));
     }],
-  // The review skill keeps helpers for changes of about 200 lines or more. Only oh-my-pi has them.
+  // The review skill keeps helpers for changes of about 200 lines or more.
   ['review', 'a review of a small change gives five results without helpers, finds the wrong limit and changes nothing',
     ['lit review the change that is not committed yet. I wanted 10 percent off when the sum is 100 or more.'], changed(SMALL), reviewed(SMALL, 0)],
   ['helpers', 'a review of a large change gives five results from five helpers, finds the wrong factor and changes nothing',
@@ -230,7 +231,7 @@ const CASES = [
 ];
 const results = await Promise.all((only === 'both' ? Object.keys(PROGRAMS) : [only]).map(async (name) => {
   const lines = [];
-  for (const [, label, prompts, prepare, check] of CASES.filter(([kind]) => (kinds.length === 0 || kinds.includes(kind)) && (kind !== 'helpers' || name === 'omp'))) {
+  for (const [, label, prompts, prepare, check] of CASES.filter(([kind]) => (kinds.length === 0 || kinds.includes(kind)))) {
     const began = Date.now();
     const run = await play(name, prompts, prepare);
     const answer = run.ended && check(run);

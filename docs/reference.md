@@ -56,7 +56,9 @@ While a plan runs, LitPi reads each command before it runs.
 - Ordinary work passes: editing files, running tests, reading the git history.
 - Pushes, releases, tags, commits the plan did not announce, deletions outside the project and the temp folder,
   commands that can throw away uncommitted work, such as `git checkout <file>`, and starting another agent wait for you.
-- Files with secrets, and the settings of pi and oh-my-pi, are refused.
+- Files with secrets, and the settings of pi and oh-my-pi, are refused. LitPi knows them by their names: `.env`,
+  `credentials.json`, `secrets.yml`, `id_rsa` and the like, and the key folders in your home. A secret in a file with another
+  name, such as `config.json` or `.npmrc` in the project, is read like any file.
 
 | You type | What happens |
 | --- | --- |
@@ -80,6 +82,10 @@ words. It does not open the test files that a test runner finds by itself. It is
 well, and a program built to hide what it does can get past it. Of other agent programs it sees only the command that
 starts them, not what they do. Without a running plan it does nothing, and it never holds a command you type yourself.
 
+Some programs do more than their command says: `docker compose down -v`, `prisma migrate reset`, `aws s3 sync --delete`, `rake`.
+[What gets past it](../skills/litpi-start-work/references/guard.md#what-gets-past-it) lists the ways we know. Keep a backup of data
+you cannot lose.
+
 In oh-my-pi it also reads the cells, the `commit` helper, the debugger, renames and clicks on web pages. Tools of an MCP server
 that you added pass in both programs, whatever they do.
 
@@ -101,8 +107,8 @@ still runs, type `lit pause` first and wait until the agent stops.
 - **Some files are not covered.** These are files with secrets, `node_modules` that git ignores, files over 50 MB, ignored folders over 5,000
   files or 200 MB, and other git repositories inside the project, unless the plan names them in a `Run charter:` line. The start says
   which. LitPi leaves them alone.
-- **It works for the last plan only.** The next `lit start work` replaces the copy. When no copy can be made, for example because the disk is
-  full or it would take over 20 seconds, the plan starts anyway and LitPi says that undo will not work.
+- **It works for the last plan only.** The next `lit start work` replaces the copy. When no copy can be made, for example because it
+  needs too much room or over 20 seconds, the plan starts anyway and LitPi says that undo will not work.
 
 ## The card and the status line
 
