@@ -26,11 +26,11 @@ check fails. Do not go around it with `--ignore-scripts`.
 
 ## Once, before the first version
 
-- [ ] The repository `wjgoarxiv/litpi` is public and `main` is pushed. The pictures on npm need it.
-- [ ] By hand, in the repository settings: turn on private vulnerability reporting. [SECURITY.md](./SECURITY.md) sends people there.
-- [ ] By hand: upload `docs/assets/social-preview.png` as the social preview.
-- [ ] The first version cannot come from the workflow, because npm only trusts a workflow for a package that exists. By hand,
+- [x] The repository `wjgoarxiv/litpi` is public and `main` is pushed. The pictures on npm need it.
+- [x] By hand, in the repository settings: turn on private vulnerability reporting. [SECURITY.md](./SECURITY.md) sends people there.
+- [x] By hand: upload `docs/assets/social-preview.png` as the social preview.
+- [x] The first version cannot come from the workflow, because npm only trusts a workflow for a package that exists. By hand,
       from a fresh clone of `main`: `npx npm@11.21.1 stage publish`, then approve it. It has no provenance.
-- [ ] By hand, in the settings of the package on npmjs.com: add `publish.yml` of `wjgoarxiv/litpi` as trusted publisher, for
+- [x] By hand, in the settings of the package on npmjs.com: add `publish.yml` of `wjgoarxiv/litpi` as trusted publisher, for
       staged versions only.
 - [ ] The next version goes through the workflow. It is the first one with provenance.

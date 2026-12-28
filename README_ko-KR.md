@@ -5,7 +5,12 @@
 
 <p align="center">LitPi는 <a href="https://www.npmjs.com/package/@earendil-works/pi-coding-agent">pi</a>와 <a href="https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent">oh-my-pi</a>에 붙이는 추가 기능입니다. 에이전트가 계획서를 보고 끝까지 일하게 하고, push나 배포는 허락할 때까지 붙잡아 둡니다.</p>
 
-<p align="center"><a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT 라이선스" /></a></p>
+<p align="center">
+<a href="https://www.npmjs.com/package/@litfamily/litpi"><img src="https://img.shields.io/npm/v/@litfamily/litpi?color=FF6337&amp;label=npm" alt="npm 버전" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litpi"><img src="https://img.shields.io/npm/dm/@litfamily/litpi?color=D7F75B" alt="npm 월간 다운로드 수" /></a>
+<a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT 라이선스" /></a>
+<a href="https://github.com/wjgoarxiv/litpi/stargazers"><img src="https://img.shields.io/github/stars/wjgoarxiv/litpi?style=flat" alt="GitHub 스타 수" /></a>
+</p>
 
 열 단계쯤 걸리는 일을 에이전트에게 맡겼다고 해 봅시다. 세 단계를 하고는 계속할지 묻습니다. 그러라고 하고 잠시 자리를 비웠더니,
 이번에는 덜 끝난 브랜치를 push까지 해 놓았습니다.

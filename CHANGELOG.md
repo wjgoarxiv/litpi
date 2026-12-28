@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 - 2026-12-29
+
+- LitPi works as in 0.1.0. This version was built and sent to npm by the repository's own workflow, so npm shows the commit it
+  comes from (provenance). `npm audit signatures` checks that.
+- The README shows the npm version, the downloads and the stars.
+
 ## 0.1.0 - 2026-12-29
 
 First public version. It works in pi and in oh-my-pi:

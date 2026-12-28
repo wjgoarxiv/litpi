@@ -5,7 +5,12 @@
 
 <p align="center">LitPi is an add-on for <a href="https://www.npmjs.com/package/@earendil-works/pi-coding-agent">pi</a> and <a href="https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent">oh-my-pi</a>. It lets the agent work through a written plan to the end, and holds a push or a release until you say yes.</p>
 
-<p align="center"><a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a></p>
+<p align="center">
+<a href="https://www.npmjs.com/package/@litfamily/litpi"><img src="https://img.shields.io/npm/v/@litfamily/litpi?color=FF6337&amp;label=npm" alt="npm version" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litpi"><img src="https://img.shields.io/npm/dm/@litfamily/litpi?color=D7F75B" alt="npm downloads per month" /></a>
+<a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
+<a href="https://github.com/wjgoarxiv/litpi/stargazers"><img src="https://img.shields.io/github/stars/wjgoarxiv/litpi?style=flat" alt="GitHub stars" /></a>
+</p>
 
 You ask an agent for something that takes ten steps. It stops after the third and asks whether to go on. You say yes,
 look away, and find that it also pushed a half-finished branch.
