@@ -557,6 +557,8 @@ test('after lit plan a plain yes starts the plan it wrote, with the guard, and o
   await pi.stop();
   assert.deepEqual(said, []); // no plan was written yet
   writeFileSync(path, PLAN);
+  const behind = new Date(Date.now() - 8); // as on Linux, where files get a slightly older time
+  fs.utimesSync(path, behind, behind);
   await pi.stop();
   assert.match(said.pop(), /start plans\/a\.md\? "yes" starts it/u);
   assert.equal(await pi.type('yes, but rename row 2'), null);
