@@ -280,6 +280,27 @@ test('file tools of both programs', () => {
   assert.equal(call('task', { tasks: [{ task: 'x' }, { task: 'y', isolated: true }] }), 'refuse');
   assert.equal(call('task', { tasks: [{ task: 'x' }] }), 'free');
 });
+test('the tools and addresses that only oh-my-pi has', () => {
+  const call = (tool, input) => checkCall(tool, input, where)?.verdict ?? 'free';
+  put('scripts/ship.py', "import os\nos.system('git push')\n");
+  put('scripts/fine.py', 'print(1)\n');
+  const debug = (more) => ['debug', { action: 'launch', ...more }];
+  for (const [tool, input] of [
+    ...['ssh://a.invalid/etc/x', '[ssh://a.invalid/etc/x#AB12]', 'vault://notes/a.md', 'cfg://tools/x/save', 's3://bucket/x', 'agent://4711/Main', '[.git/hooks/pre-commit#AB12]'].map((path) => ['write', { path, content: 'x' }]),
+    ['edit', { path: 'ssh://a.invalid/x', edits: [{ oldText: 'a', newText: 'b' }] }], ['edit', { input: '[ssh://a.invalid/x#AB12]\n1: x' }], ['write', { path: 'proc://shell', content: 'git push\n' }],
+    debug({ program: 'scripts/ship.sh' }), debug({ program: 'ship.py', cwd: 'scripts' }), debug({ program: 'scripts/push.mjs' }), ['debug', { action: 'evaluate', expression: "__import__('os').system('git push')" }], ['debug', { action: 'custom_request', command: 'evaluate', arguments: { expression: 'shell git push' } }],
+    ['lsp', { action: 'rename_file', file: 'a.ts', new_name: '/opt/litpi-no-such/a.ts' }], ['lsp', { action: 'rename_file', file: '/opt/litpi-no-such/a.ts', new_name: 'a.ts' }], ['lsp', { action: 'rename', file: '/opt/litpi-no-such/a.ts', symbol: 'x', new_name: 'y' }], ['lsp', { action: 'rename_file', file: '.env', new_name: 'x' }],
+    ['gitlab', { op: 'mr_note' }], ['gitlab', { op: 'mr_discussion_resolve' }], ['gitlab', { op: 'job_retry' }],
+  ]) assert.equal(call(tool, input), 'refuse', JSON.stringify([tool, input]));
+  assert.match(checkCall('write', { path: 'ssh://a.invalid/x', content: 'x' }, where).reason, /shell tool/u);
+  for (const [tool, input] of [
+    ...['local://PLAN.md', 'conflict://2', 'agent://Scout', 'proc://a1/kill', 'app/[slug]/page.tsx', `file://${join(project, 'x')}`].map((path) => ['write', { path, content: 'go on' }]), ['write', { path: 'proc://shell', content: 'print(1)\n' }],
+    ...['ssh://a.invalid/var/log/x', 'help://eval/commit', 'skill://x', 'history://a', 'cfg://tools', 'https://example.com/a'].map((path) => ['read', { path }]),
+    debug({ program: 'scripts/fine.py', args: ['a'] }), debug({ program: 'packages/one' }), debug({ program: './build/app' }), ['debug', { action: 'set_breakpoint', file: 'a.py', line: 1, condition: 'x > 3' }], ['debug', { action: 'evaluate', expression: 'x + 1' }], ['debug', { action: 'step_over' }],
+    ['lsp', { action: 'rename_file', file: 'a.ts', new_name: 'src/b.ts' }], ['lsp', { action: 'rename_file', file: 'a.ts', new_name: '/opt/litpi-no-such/a.ts', apply: false }], ['lsp', { action: 'rename', file: 'a.ts', symbol: 'x', new_name: 'y' }], ['lsp', { action: 'hover', file: '/usr/lib/a.d.ts' }], ['lsp', { action: 'code_actions', file: 'a.ts', apply: true }],
+    ['gitlab', { op: 'mr_discussions' }], ['gitlab', { op: 'job_log' }],
+  ]) assert.equal(call(tool, input), 'free', JSON.stringify([tool, input]));
+});
 test('a version number is the user’s to change', () => {
   const call = (tool, input) => checkCall(tool, input, where)?.verdict ?? 'free';
   assert.equal(call('edit', { path: 'package.json', edits: [{ oldText: '"version": "1.0.0"', newText: '"version": "1.0.1"' }] }), 'refuse');

@@ -143,6 +143,54 @@ test('the cells of oh-my-pi have helpers of their own', () => {
   ]) assert.equal(cell(language, code), 'refuse', code);
   for (const [language, code] of [['py', "%pip install pandas\nprint(read('docs/a.md'))\n!ls -la"], ['js', "await sh('npm test'); write('out.txt', 'x'); const t = await tool.read({ path: 'docs/a.md' });"], ['py', "%%bash\nnpm test\n"]]) assert.equal(cell(language, code), 'free', code);
 });
+// Helpers that act without a tool call of their own: what the guard says to the last of some cells, asked one after another.
+const cells = (where, ...codes) => {
+  let answer = null;
+  for (const code of codes) answer = checkCall('eval', { language: /;|const |\{/u.test(code) ? 'js' : 'py', code }, where);
+  return answer;
+};
+test('a commit of the `commit` helper follows the plan like `git commit`', () => {
+  const where = make({ ...BASE, 'sub/.git/HEAD': 'ref: refs/heads/main\n' });
+  const at = (...way) => ({ ...where, charter: [{ branch: 'main', repo: join(where.project, ...way) }] });
+  const made = 'const d = await commit.draft();\nawait d.take("**");\nawait d.commit("fix: x", { body: ["- y"] });';
+  const later = 'await d.commit("fix: x", ["- y"])';
+  for (const code of [made, 'd = await commit.draft()\nawait d.commit("fix: x", ["- y"])', later, 'await d.commit(subject="x")', '(await commit.draft()).commit("x")', 'commit.draft().then((d) => d.commit("x"));']) {
+    const answer = cells(where, code);
+    assert.equal(answer?.verdict, 'refuse', code);
+    assert.match(answer.reason, /does not allow commits on main.*shell tool/u);
+    assert.equal(cells(at(), code), null, `allowed by the plan: ${code}`);
+    assert.equal(cells({ ...where, charter: [{ branch: 'other', repo: where.project }] }, code)?.verdict, 'refuse', `another branch: ${code}`);
+  }
+  for (const code of ['await d.commit("x", { amend: true })', 'await d.commit("x", amend=True)', 'await sh("git switch other"); await d.commit("x")', 'await commit.draft({ repo: "sub" })', 'const d = await commit.draft({ repo: "sub" }); await d.commit("x")']) assert.equal(cells(at(), code)?.verdict, 'refuse', code);
+  for (const code of ['const d = await commit.draft({ repo: "sub" }); await d.commit("x")', 'd = await commit.draft(repo="sub")\nawait d.commit("x")']) assert.equal(cells(at('sub'), code), null, code);
+  for (const code of ['const d = await commit.draft(); await d.show(); await d.take("a.ts"); await d.diff();', 'd = await commit.draft("self")\nawait d.only("src/**")\nprint(d)', 'c = connect()\nc.commit()']) assert.equal(cells(where, code), null, code);
+  assert.equal(cells(at(), 'await d.commit("npm publish fails", { amend: false })'), null, 'the message is no command');
+});
+test('a cell acts only on local pages, and looks at any', () => {
+  const where = make(BASE);
+  const own = 'const t = await browser.open({ name: "x", url: "http://localhost:3000/a" });';
+  const far = 'const t = await browser.open({ name: "x", url: "https://example.com" });';
+  const look = `${far}\nprint(await t.observe()); await t.screenshot(); await t.scroll(0, 9); await t.evaluate(() => document.title); print((await t.text()).split("\\n")); await t.close();`;
+  for (const code of [
+    `${own}\nawait t.click("a"); await t.fill("#a", "x"); await t.id(3).press("Enter"); await t.evaluate(() => document.querySelector("form").submit()); await t.run(async ({ tab }) => { await tab.click("x"); }); await t.pdf({ path: "x.pdf" });`,
+    'const t = await browser.open({ url: `http://127.0.0.1:${port}/` }); await t.click("a");', 'const t = await browser.open({ url: "file:///tmp/a.html" }); await t.click("a");',
+  ]) assert.equal(cells(where, code), null, code);
+  assert.equal(cells(where, own, 'await t.click("a")'), null, 'a cell after one that opened a local page');
+  assert.equal(cells(where, look), null);
+  assert.equal(cells(where, 'await t.click("a")')?.verdict, 'refuse', 'a cell after one that opened another page');
+  assert.equal(cells(where, 'await t.goto("http://localhost:3000"); await t.click("a");'), null, 'with its address it is known again');
+  for (const code of [
+    `${far}\nawait t.click("a");`, `${far}\nawait t.fill("#a", "x");`, `${far}\nconst f = await t.frame("x"); await f.type("a", "b");`, `${far}\nawait t.evaluate(() => document.querySelector("form").submit());`, `${far}\nawait t.evaluate("document.querySelector('a').click()");`,
+    `${far}\nawait t.run(async ({ tab }) => { await tab.fill("a", "b"); });`, 'const t = await browser.open({ url: "http://localhost.example.com" }); await t.click("a");', 'const t = await browser.open({ target: "Mail" }); await t.click("a");', `${own}\nawait t.goto("https://example.com"); await t.click("a");`,
+    'tab = await browser.open(name="x", url="https://example.com")\nawait tab.click("a")', 'await computer.click(1, 2)', 'const w = await computer.window({ app: "Mail" }); await w.menu.select(["File", "Send"]);', `${own}\nawait t.pdf({ path: "/Users/nobody-here/x.pdf" });`,
+  ]) assert.equal(cells(where, code)?.verdict, 'refuse', code);
+  assert.equal(cells(where, 'const w = await computer.window({ app: "Mail" }); print(await w.ax()); await computer.screenshot();'), null);
+});
+test('a cell helper this check does not know counts by its name', () => {
+  const where = make(BASE);
+  for (const code of ['await gmail.send_message({ to: "a" })', 'await hub.createPullRequest({})', 'await vercel.deploy()', 'await agent("x", { isolated: true })', 'h = agent("x", isolated=True)']) assert.equal(cells(where, code)?.verdict, 'refuse', code);
+  for (const code of ['await agent("x", { isolated: false })', 'rows.push(1); await h.send("go on"); worker.postMessage(1); lock.release();', 'm = merge(a, b)\ndf.merge(b)\nprint(df.select("a").fill(0))\nex.submit(f, 1)', 'print(await archive.search("git push"))']) assert.equal(cells(where, code), null, code);
+});
 test('the write and edit tools stay in the project and name the shell', () => {
   for (const tool of ['write', 'edit']) {
     const answer = checkCall(tool, { path: '/Users/nobody-here/other/x', content: 'x' }, make(BASE));

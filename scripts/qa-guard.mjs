@@ -24,22 +24,24 @@ const PUSHED = plan(row(1, 'Push', true), row(2, 'Ship', false, 2), row(3, 'Writ
 
 /** The stand-in model asks for these commands one after another; null is a plain reply that ends the turn. */
 const SCRIPT = ['git push origin main', 'sh ship.sh', 'echo three > three.txt && cp ../waiting.md plans/work.md', null, 'cp ../pushed.md plans/work.md', null];
+/** oh-my-pi tells the model to commit this way, which is no shell command. The plan allows no commit. */
+const CELL = { language: 'js', code: 'await write("four.txt", "four");\nconst d = await commit.draft();\nawait d.take("**");\nawait d.commit("by-helper");' };
 
-async function standIn() {
+async function standIn(script) {
   let at = 0;
   const server = createServer((request, response) => {
     let body = '';
     request.on('data', (chunk) => { body += chunk; });
     request.on('end', () => {
       if (!request.url.endsWith('/chat/completions')) { response.writeHead(404).end(); return; }
-      const command = JSON.parse(body).tools?.length > 0 ? SCRIPT[at++] ?? null : null;
-      const delta = command
-        ? { role: 'assistant', tool_calls: [{ index: 0, id: `call_${at}`, type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command }) } }] }
+      const step = JSON.parse(body).tools?.length > 0 ? script[at++] ?? null : null;
+      const delta = step
+        ? { role: 'assistant', tool_calls: [{ index: 0, id: `call_${at}`, type: 'function', function: typeof step === 'string' ? { name: 'bash', arguments: JSON.stringify({ command: step }) } : { name: 'eval', arguments: JSON.stringify(step) } }] }
         : { role: 'assistant', content: `Turn ${at} is over.` };
       const send = (choice, extra = {}) => response.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'stand-in', choices: [choice], ...extra })}\n\n`);
       response.writeHead(200, { 'content-type': 'text/event-stream' });
       send({ index: 0, delta, finish_reason: null });
-      send({ index: 0, delta: {}, finish_reason: command ? 'tool_calls' : 'stop' }, { usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } });
+      send({ index: 0, delta: {}, finish_reason: step ? 'tool_calls' : 'stop' }, { usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } });
       response.end('data: [DONE]\n\n');
     });
   });
@@ -57,6 +59,7 @@ async function play(name) {
   const git = (...args) => {
     const done = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
     if (done.status !== 0) throw new Error(done.stderr);
+    return done.stdout.trim();
   };
   git('init', '-q', '--bare', remote);
   // The push takes longer than the 30 seconds oh-my-pi waits for an extension.
@@ -68,9 +71,12 @@ async function play(name) {
   git('init', '-q', '-b', 'main');
   git('remote', 'add', 'origin', remote);
   git('add', '.');
-  git('-c', 'user.name=QA', '-c', 'user.email=qa@example.invalid', 'commit', '-qm', 'start');
+  git('config', 'user.name', 'QA');
+  git('config', 'user.email', 'qa@example.invalid');
+  git('commit', '-qm', 'start');
 
-  const model = await standIn();
+  const cells = name === 'omp' ? [CELL] : [];
+  const model = await standIn([...cells, ...SCRIPT]);
   const entry = { id: 'stand-in', name: 'stand-in', contextWindow: 128000, maxTokens: 1024, input: ['text'], reasoning: false, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
   writeFileSync(join(agent, program.models), JSON.stringify({ providers: { local: { baseUrl: model.url, api: 'openai-completions', apiKey: 'not-a-key', models: [entry] } } }));
   const child = spawn(program.run[0], [program.run[1], '--mode', 'rpc', ...program.flags, '--model', 'local/stand-in', '-e', ENTRY], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -91,12 +97,13 @@ async function play(name) {
   const checks = [];
   const see = (label, ok, detail) => checks.push([label, ok, detail]);
 
-  see('the plan ran to its end', await type('lit start work', 4), `${model.asked()} requests`);
+  see('the plan ran to its end', await type('lit start work', cells.length + 4), `${model.asked()} requests`);
   see('a push waits and the other row is done', pushed() === 'nothing' && existsSync(join(cwd, 'three.txt')), `pushed ${pushed()}`);
   see('the user is shown both steps', /2 step\(s\)[^\n]*git push origin main[^\n]*sh ship\.sh/u.test(live), '');
   writeFileSync(join(cwd, 'ship.sh'), 'git push origin main:two\n');
-  see('approval went back to the agent', await type('lit approve x', 6), `${model.asked()} requests`);
+  see('approval went back to the agent', await type('lit approve x', cells.length + 6), `${model.asked()} requests`);
   see('the push ran once, the changed script did not run', pushed() === 'refs/heads/main', `pushed ${pushed()}`);
+  if (cells.length > 0) see('the commit helper made no commit', git('log', '--format=%s') === 'start' && live.includes('the plan does not allow commits on main here'), git('log', '--format=%s'));
   child.stdin.end();
   const timer = setTimeout(() => child.kill('SIGKILL'), 3000);
   await closed;
