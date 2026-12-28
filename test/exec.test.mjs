@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { bash, exec } from '../lib/exec.mjs';
+import { bash, endTree, exec } from '../lib/exec.mjs';
 
 const alive = (id) => {
   try { process.kill(id, 0); return true; } catch { return false; }
@@ -23,6 +23,13 @@ test('something left in the background does not hold the answer back', async () 
   assert.equal(code, 0);
   assert.ok(Date.now() - start < 3000);
   process.kill(Number(output));
+});
+test('on Windows the limit also ends what lost its parent', () => {
+  const calls = [];
+  const lists = ['31\r\n32\n', ''];
+  endTree(7, 'LITPI_STEP=m', 'bash.exe', (program, args) => { calls.push([program, ...args]); return { stdout: program === 'taskkill' ? null : lists.shift() }; });
+  assert.deepEqual(calls.filter(([program]) => program === 'taskkill'), [['taskkill', '/pid', '7', '/t', '/f'], ['taskkill', '/pid', '31', '/pid', '32', '/t', '/f']]);
+  assert.deepEqual(calls.at(-1).slice(-1), ['LITPI_STEP=m']);
 });
 test("on Windows a step runs in Git's bash, not in the one of the Linux subsystem", () => {
   const has = (...files) => (file) => files.includes(file);

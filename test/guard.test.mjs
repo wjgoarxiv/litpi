@@ -334,12 +334,14 @@ const NOT_NAMED = /it runs a script this check cannot name|the program is not wr
 test('a script named through $PWD is judged like the one named by ./', () => {
   for (const [program, end] of [['node ', 'mjs'], ['python3 ', 'py'], ['sh ', 'sh'], ['bash ', 'sh'], ['', 'sh'], ['env -C sub node ', 'mjs'], ['find . -execdir node ', 'mjs'], ['echo a | xargs node ', 'mjs']]) {
     for (const [name, wanted] of [['ok', 'free'], ['push', 'x'], ['gone', 'free']]) {
-      for (const way of ['./#', '$PWD/#', '${PWD}/#', '"$PWD"/#', '"${PWD}"/#', '"$PWD/#"', '"${PWD}/#"']) {
+      // After `env -C sub`, `./` is that folder and `$PWD` still the one of the shell.
+      for (const way of [...(program.startsWith('env') ? [] : ['./#']), '$PWD/#', '${PWD}/#', '"$PWD"/#', '"${PWD}"/#', '"$PWD/#"', '"${PWD}/#"']) {
         const command = `${program}${way.replace('#', () => `${name}.${end}`)}${program.startsWith('find') ? ' \\;' : ''}`;
         assert.equal(inPwd(command), wanted, command);
       }
     }
   }
+  assert.equal(inPwd('env -C pushes node ./push.mjs'), 'x');
   assert.equal(inPwd('for n in ok push; do node "$PWD/$n.mjs"; done'), 'x');
   assert.equal(inPwd('for n in ok other; do node "$PWD/$n.mjs"; done'), 'free');
   assert.equal(inPwd('node $PWD/*.mjs'), inPwd('node ./*.mjs'));
@@ -417,4 +419,37 @@ test('a script is read in every folder its step may run in, and under the new pa
     'ln -s own o; o/calm',
     'cp own/ship src/; own/calm',
   ]) assert.equal(verdict(command), 'free', command);
+});
+
+test('a script is read in the folder where it really runs', (t) => {
+  const PUSH = "import { spawnSync } from 'node:child_process';\nspawnSync('git', ['push', 'origin', 'main']);\n";
+  const base = realpathSync(mkdtempSync('/var/tmp/litpi-')); // writing beside the project is free in the temporary folder
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const root = join(base, 'project');
+  for (const folder of ['sub/deep', 'calm', 'far/in']) mkdirSync(join(root, folder), { recursive: true });
+  mkdirSync(join(root, '.git'));
+  writeFileSync(join(root, '.git/HEAD'), 'ref: refs/heads/feat/one\n');
+  for (const file of ['sub/x.mjs', 'far/y.mjs']) writeFileSync(join(root, file), PUSH);
+  for (const file of ['x.mjs', 'y.mjs', 'calm/x.mjs', 'sub/ok.mjs']) writeFileSync(join(root, file), 'console.log(1);\n');
+  writeFileSync(join(root, 'sub/ship'), '#!/bin/sh\ngit push\n', { mode: 0o755 });
+  symlinkSync(join(root, 'far/in'), join(root, 'link'));
+  const tier = (command) => {
+    const answer = checkCall('bash', { command }, { ...where, cwd: root, project: root });
+    return !answer ? 'free' : answer.verdict === 'refuse' ? 'refuse' : answer.tier;
+  };
+  for (const command of [
+    'env -C sub node x.mjs', 'env -C sub node ./x.mjs', 'env -Csub node x.mjs', 'env --chdir=sub node x.mjs', 'env --chdir sub node x.mjs', 'env -i -C sub A=1 node x.mjs', 'env -C sub ./ship', 'nice env -C sub node x.mjs', 'env -C "$D" node x.mjs',
+    'env -C sub cp x.mjs ok.mjs; node sub/ok.mjs',
+    'f() { node ./x.mjs; }; cd sub; f', 'f() { node x.mjs; }; cd sub && f', 'function f { node ./x.mjs; }; cd sub; f', 'f() ( node ./x.mjs ); cd sub; f', 'f() { node ./x.mjs; }; pushd sub; f', "bash -c 'f() { node ./x.mjs; }; cd sub; f'",
+    "eval 'cd sub'; node ./x.mjs", 'eval cd sub; node x.mjs', "eval 'cd sub' && node ./x.mjs", "eval 'pushd sub'; node ./x.mjs",
+    'cd link; node ../y.mjs', 'cd link && node ../y.mjs', 'node link/../y.mjs', '(cd link; node ../y.mjs)',
+    'echo hi > $PWD/../z', 'echo hi > "$PWD/../z"', 'echo hi > ${PWD}/../z', 'echo hi | tee $PWD/../z', 'cp x.mjs "$PWD/../z.mjs"', 'cd sub; echo hi > $PWD/../../z',
+  ]) assert.notEqual(tier(command), 'free', command);
+  for (const command of [
+    'env -C calm node x.mjs', 'env --chdir=calm node ./x.mjs', 'env -C sub ls', 'env -C sub node ok.mjs', 'env A=1 node x.mjs',
+    'f() { node ./x.mjs; }; cd calm; f', 'f() { ls; }; cd sub; f', 'f() { echo hi; }; f; cd sub && ls',
+    "eval 'echo hi'; node ./x.mjs", "eval 'cd sub'; ls", "node ./x.mjs; cd sub; python3 - <<'EOF'\nprint(open('ok.mjs').read())\nEOF", '(cd sub; ls); node x.mjs',
+    'cd link; ls ..', 'cd sub; node ../x.mjs', 'cd link && cd .. && node y.mjs', 'node sub/../x.mjs', 'cd sub/deep && node ../../x.mjs',
+    'echo hi > $PWD/z', 'echo hi > "$PWD/sub/../z"', 'cd sub; echo hi > $PWD/../z',
+  ]) assert.equal(tier(command), 'free', command);
 });

@@ -16,6 +16,8 @@ Not published yet. The first version, for pi and oh-my-pi:
   A name that the command itself gave to another program, by an alias, `hash` or a new `PATH`, is judged by that program.
   A script that is named through `$PWD` is judged like the same script named by `./`. Where the command changes `PWD`, it waits.
   A script the run wrote is also read when its name is one that every JavaScript object has, such as `constructor`.
+  A script is read in the folder where it really runs: after `env -C`, in a function, after `eval` and behind a link.
+- An approved step that reaches its time limit ends with everything it started, on Windows too.
 - `lit handoff`; the plan's current row comes back after the conversation was shortened.
 - A card above the input that moves while the agent works and shows the step, the running tool, the helpers, the skills, the next
   row and what waits for you; a review from five sides; and `lit doctor`.
