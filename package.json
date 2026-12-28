@@ -1,9 +1,8 @@
 {
   "name": "@litfamily/litpi",
   "version": "0.1.0",
-  "private": true,
   "description": "Plan, build, check and hand off work in pi and oh-my-pi.",
-  "keywords": ["pi-package"],
+  "keywords": ["pi-package", "pi", "oh-my-pi", "coding-agent", "agent-skills", "planning", "code-review", "context-handoff", "korean"],
   "type": "module",
   "bin": { "litpi": "bin/litpi.mjs" },
   "engines": { "node": ">=22.19.0" },
@@ -16,9 +15,14 @@
     "check:version": "node scripts/check-version.mjs",
     "scan:legacy-tokens": "node scripts/scan-tokens.mjs",
     "check:pack": "node scripts/check-pack.mjs",
-    "check": "npm test && npm run check:version && npm run scan:legacy-tokens && npm run check:pack"
+    "check": "npm test && npm run check:version && npm run scan:legacy-tokens && npm run check:pack",
+    "prepublishOnly": "node scripts/check-publish.mjs && npm run check"
   },
-  "files": ["agents", "bin", "extensions", "lib", "skills", "CHANGELOG.md", "README_ko-KR.md"],
+  "files": ["agents", "bin", "extensions", "lib", "skills", "CHANGELOG.md", "README_ko-KR.md", "SECURITY.md", "TRADEMARK.md"],
+  "publishConfig": { "access": "public" },
+  "repository": { "type": "git", "url": "git+https://github.com/wjgoarxiv/litpi.git" },
+  "bugs": { "url": "https://github.com/wjgoarxiv/litpi/issues" },
+  "homepage": "https://github.com/wjgoarxiv/litpi#readme",
   "license": "MIT",
   "author": "LitPi contributors"
 }
