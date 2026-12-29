@@ -33,7 +33,8 @@ function box(...programs) {
     else writeFileSync(join(bin, program), `#!/bin/sh\nexec '${process.execPath}' '${HOST}' ${program} "$@"\n`, { mode: 0o755 });
   }
   const { SystemRoot, ComSpec } = process.env;
-  const env = { HOME: home, USERPROFILE: home, PATH: bin, STAND_IN_LOG: log, ...(SystemRoot && { SystemRoot, ComSpec }) };
+  // On Linux an install would fetch the icon font otherwise; icon-font.test.mjs has the font, without a network.
+  const env = { HOME: home, USERPROFILE: home, PATH: bin, STAND_IN_LOG: log, LITPI_HUD_GLYPHS: 'square', ...(SystemRoot && { SystemRoot, ComSpec }) };
   const cli = (...words) => cliWith({}, ...words);
   const cliWith = (more, ...words) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [BIN, ...words], { cwd: top, env: { ...env, ...more }, encoding: 'utf8' });
