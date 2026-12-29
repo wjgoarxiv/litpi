@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { drawCard, drawRow } from '../lib/card.mjs';
 import { createCore } from '../lib/core.mjs';
+import { DRESS } from '../lib/dress.mjs';
 import { drawMark } from '../lib/mark.mjs';
 import { createView, nodesHere } from '../lib/native.mjs';
 import { connectOmp } from '../lib/omp.mjs';
@@ -107,6 +108,14 @@ function host(id, load) {
   const ctx = { cwd: '/work', sessionManager: { getSessionId: () => id, getBranch: () => [] }, ui: { setWidget: (key, make) => { (made[key] ??= []).push(make({ size: () => ({ rows: 40 }) }, {})); } } };
   return { made, fire: async (name, event = {}) => { for (const handler of handlers[name]) await handler(event, ctx); } };
 }
+
+test('the style sheet names only parts the card has, and a card whose sheet cannot be sent still stands', async () => {
+  const parts = new Set(all(grown([view({ helpers: HELPERS }).card(TALL)])).map(({ props }) => props.role));
+  for (const [, role] of DRESS.matchAll(/data-role="(litpi\.[a-z]+)"/gu)) assert.ok(parts.has(role), role);
+  const { made, fire } = host('undressed', async () => ({ ...kit, dress: () => { throw new Error('no sheets here'); } }));
+  await fire('session_start');
+  assert.match(wordsOf(grown(made.litpi.at(-1))), /READY/u);
+});
 
 test('in Tern the card is made of nodes that follow the session without a timer', async () => {
   let clean;

@@ -137,6 +137,8 @@ try {
   for (const size of SIZES) await shoot('running', size);
   const card = await words('[data-role="litpi.card"]');
   check('the running plan is on the card', ['signup-page', 'WORK', 'task 2/3', '3. Show a clear error'].filter((text) => !card.includes(text)).map((text) => `${text} is missing`));
+  const [edge] = await boxes('[data-role="litpi.card"] [data-role="litpi.line"]');
+  check('the card wears its frame', edge?.rect[2] > 100 ? [] : ['Tern did not take the style sheet']);
   const clock = () => words('[data-role="litpi.card"] .sf-elapsed');
   const before = await clock();
   await pause(2100);
