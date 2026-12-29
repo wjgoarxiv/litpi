@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- In the Tern terminal, oh-my-pi cut the card and the line below the input at the right and laid a "fallback" badge over them. Now both fit
+  their box at every width, in the colours of your theme, dark or light, with everything they told before. The LIT picture is whole too.
+  Other terminals, tmux and pi show what they did.
+
 ## 0.1.5 - 2026-12-29
 
 - The card shows a badge for every skill that opens: your own skills and the extra ones too, those opened with `/skill:name`, and `lit now`.
