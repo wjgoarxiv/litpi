@@ -6,6 +6,12 @@ const [program, ...words] = process.argv.slice(2);
 if (!program) process.exit(); // `node --test` starts every file under test/
 const { HOME: home, STAND_IN_LOG: log, STAND_IN_FAILS: fails, STAND_IN_VERSION: version = '0.1.0' } = process.env;
 const NAME = '@litfamily/litpi';
+if (/models/u.test(words[0])) { // it only tells, so the log of what changed something leaves it out
+  const models = (process.env[`STAND_IN_MODELS_${program.toUpperCase()}`] ?? '').split(' ').filter(Boolean);
+  if (program === 'omp') console.log(JSON.stringify({ models: models.map((selector) => ({ kind: 'chat', selector })) }));
+  else console.log(models.length === 0 ? 'No models available' : ['provider  model  context', ...models.map((one) => `${one.replace('/', '  ')}  200K`)].join('\n'));
+  process.exit();
+}
 appendFileSync(log, `${[program, ...words].join(' ')}\n`);
 if (fails && words.join(' ').includes(fails)) {
   console.error('stand-in: no network');

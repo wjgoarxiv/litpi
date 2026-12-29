@@ -111,7 +111,7 @@ test('every line of the card is as wide as the window or 120 cells, and one line
 });
 
 test('the terminal decides about colour and round ends', () => {
-  assert.deepEqual(looksOf({ TERM: 'xterm-256color' }), { depth: 256, round: false, motion: true });
+  assert.deepEqual(looksOf({ TERM: 'xterm-256color' }, { iconFont: false }), { depth: 256, round: false, motion: true });
   assert.deepEqual(looksOf({ COLORTERM: 'truecolor', TERM_PROGRAM: 'ghostty' }), { depth: 24, round: true, motion: true });
   assert.deepEqual(looksOf({ COLORTERM: 'truecolor', TERM_PROGRAM: 'ghostty', LITPI_HUD_GLYPHS: 'square' }), { depth: 24, round: false, motion: true });
   assert.deepEqual(looksOf({ COLORTERM: 'truecolor', NO_COLOR: '1', LITPI_HUD_GLYPHS: 'round' }), PLAIN);

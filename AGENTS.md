@@ -15,6 +15,7 @@ LitPi is an add-on for two agent programs, pi and oh-my-pi. This page is for the
 | `skills/litpi-*/` | One skill per `lit` word. `SKILL.md` is short; `references/` is read only when needed. |
 | `agents/` | The review helper that oh-my-pi finds by itself. In pi, `lib/helpers.mjs` starts it. |
 | `bin/litpi.mjs`, `lib/setup.mjs`, `lib/hosts.mjs` | The command for the terminal: install, update and uninstall by the programs' own commands |
+| `lib/screens.mjs` | The installer's cards for a person at a terminal, drawn with the paint of `lib/card.mjs`. Without one the plain lines stay |
 | `lib/extras.mjs` | The extra skills: fetched, copied, and noted in a receipt |
 | `scripts/` | Checks, and `qa-*.mjs`: the real programs against a local stand-in model |
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { openRows, readRows, skipRow } from '../lib/plan.mjs';
-import { readState, stateDir, updateState } from '../lib/state.mjs';
+import { readState, settingsDir, stateDir, updateState } from '../lib/state.mjs';
 import { load } from './fixtures/own-fs.mjs';
 
 const { createWorkflow } = await load('workflow.mjs');
@@ -535,6 +535,20 @@ test('the automatic note comes once at the chosen percent, and again only after 
   await one.stop();
   full = 90;
   assert.doesNotMatch(await one.stop() ?? '', /note at/u);
+});
+test('`lit style` tells, changes and takes away how answers are worded, in every project', async () => {
+  const { open, said, home } = setup();
+  const one = open('s1');
+  const kept = () => readState(settingsDir(home)).style ?? null;
+  assert.deepEqual(await one.type('lit style'), { handled: true });
+  assert.match(said.at(-1), /no special style.*"lit style eli5".*"lit style asd-ste100"/u);
+  await one.type('lit style poem');
+  assert.deepEqual([/no style "poem"/u.test(said.at(-1)), kept()], [true, null]);
+  await one.type('LIT style ELI5');
+  assert.deepEqual([/style ELI5/u.test(said.at(-1)), kept()], [true, 'eli5']);
+  await one.type('lit style off');
+  assert.equal(kept(), null);
+  assert.equal(await one.type('lit style the buttons like the old ones'), null); // a task
 });
 test('after the conversation was shortened the agent is sent to the note it wrote', async () => {
   const { cwd, home } = setup();

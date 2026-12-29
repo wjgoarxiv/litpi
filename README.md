@@ -58,9 +58,10 @@ and oh-my-pi 19.8.15 on macOS. On Windows it needs the bash of Git for Windows, 
 npx @litfamily/litpi@latest install
 ```
 
-It looks for pi and oh-my-pi and shows the commands it is going to run, which are the programs' own (`pi install`,
-`omp plugin install`). Then it asks which of the two you want, whether the agent should write a handoff note by itself, and
-whether to add the skills for decks, documents and films. Press Enter for the usual answer. `npx @litfamily/litpi@latest install --dry-run`
+It looks for pi and oh-my-pi and asks which of the two you want, when the agent should write a handoff note by itself, how it should
+word its answers, which of your connected providers and models the helpers of a review use, and whether to add the skills for decks, documents and films. Press Enter
+for the usual answer. The model you talk to stays the one you chose in pi or oh-my-pi. Then it shows the commands it is going
+to run, which are the programs' own (`pi install`, `omp plugin install`). `npx @litfamily/litpi@latest install --dry-run`
 only shows the commands. If pi runs LitPi from a folder now, the published package takes its place.
 
 Start the program again and type `lit doctor`. It lists what LitPi needs and names what is missing.
@@ -103,6 +104,7 @@ do now?", gets the `lit now` answer too.
 | Get an answer with its sources | `lit research <question>` | The answer, with links |
 | Stop for today | `lit handoff` | A note with decisions and the next step |
 | See where things stand | `lit now` | What is done, what runs, and what you do now |
+| Read simpler answers | `lit style eli5` | Small words, short, until `lit style off` |
 
 `lit help` lists all of them. [More on each word](./docs/reference.md#the-words)
 
@@ -171,7 +173,8 @@ npx @litfamily/litpi@latest uninstall   # take it out of pi and oh-my-pi
 ```
 
 After an update, quit the program and start it again. `uninstall` leaves your plans, `~/.litpi` and the added skills, and
-says so. LitPi has no dependencies, runs no install script and sends nothing anywhere by itself.
+says so. LitPi has no dependencies, runs no install script and sends nothing anywhere by itself. `install` and `update`
+fetch the package from npm and, on Linux without an icon font, [one from GitHub](./docs/reference.md#round-ends).
 [What it writes, and where](./docs/reference.md#what-it-writes)
 
 ## Learn more

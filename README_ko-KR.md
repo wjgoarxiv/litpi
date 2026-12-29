@@ -58,9 +58,10 @@ Node.js 22.19 이상, git, bash, 그리고 모델에 로그인된 pi나 oh-my-pi
 npx @litfamily/litpi@latest install
 ```
 
-pi와 oh-my-pi가 있는지 찾아보고, 실행할 명령을 먼저 보여 줍니다. 모두 두 프로그램에 원래 있는 명령(`pi install`,
-`omp plugin install`)입니다. 그다음 어느 쪽에 넣을지, 인수인계 메모를 에이전트가 스스로 쓰게 할지, 발표 자료와 문서, 영상을 만드는
-스킬도 넣을지 묻습니다. 엔터를 치면 기본값으로 넘어갑니다. `npx @litfamily/litpi@latest install --dry-run`은 명령만 보여 줍니다.
+pi와 oh-my-pi가 있는지 찾아보고 몇 가지를 묻습니다. 어느 쪽에 넣을지, 인수인계 메모를 언제 스스로 쓰게 할지, 답을 어떤 말투로 할지,
+리뷰를 돕는 도우미가 연결된 provider의 어떤 모델을 쓸지, 발표 자료와 문서, 영상을 만드는 스킬도 넣을지입니다. 엔터를 치면 기본값으로 넘어갑니다.
+대화하는 모델은 pi나 oh-my-pi에서 고른 그대로입니다. 그다음 실행할 명령을 보여 줍니다. 모두 두 프로그램에 원래 있는
+명령(`pi install`, `omp plugin install`)입니다. `npx @litfamily/litpi@latest install --dry-run`은 명령만 보여 줍니다.
 지금 pi가 폴더에 있는 LitPi를 쓰고 있다면 npm 패키지로 바꿔 줍니다.
 
 프로그램을 다시 켜고 `lit doctor`를 쳐 보세요. LitPi에 필요한 것을 하나씩 살피고, 없는 것을 알려 줍니다.
@@ -102,6 +103,7 @@ lit plan export 명령에 --json 옵션을 넣고 테스트도 써 줘
 | 출처가 달린 답 얻기 | `lit research <질문>` | 링크가 달린 답 |
 | 오늘은 여기까지 하기 | `lit handoff` | 결정한 것과 다음 할 일을 적은 메모 |
 | 지금 어디인지 보기 | `lit now` | 끝난 일, 도는 일, 내가 할 일 |
+| 답을 더 쉽게 받기 | `lit style eli5` | 쉬운 말로 짧게, `lit style off`를 칠 때까지 |
 
 전체 목록은 `lit help`에 있습니다. [말마다 자세히](./docs/reference_ko-KR.md#쓸-수-있는-말)
 
@@ -169,7 +171,8 @@ npx @litfamily/litpi@latest uninstall   # pi와 oh-my-pi에서 빼기
 ```
 
 업데이트한 뒤에는 프로그램을 끝내고 다시 켜세요. `uninstall`을 해도 계획서, `~/.litpi`, 추가한 스킬은 남고, 무엇이 남았는지 알려
-줍니다. 딸려 오는 패키지와 설치 스크립트가 없고, LitPi가 스스로 어딘가로 보내는 것도 없습니다.
+줍니다. 딸려 오는 패키지와 설치 스크립트가 없고, LitPi가 스스로 어딘가로 보내는 것도 없습니다. `install`과 `update`는
+패키지를 npm에서 받고, 아이콘 글꼴이 없는 리눅스에서는 [글꼴 하나를 GitHub에서](./docs/reference_ko-KR.md#둥근-끝) 받습니다.
 [무엇을 어디에 쓰는지](./docs/reference_ko-KR.md#litpi가-쓰는-곳)
 
 ## 더 알아보기

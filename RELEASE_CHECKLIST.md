@@ -33,4 +33,4 @@ check fails. Do not go around it with `--ignore-scripts`.
       from a fresh clone of `main`: `npx npm@11.21.1 stage publish`, then approve it. It has no provenance.
 - [x] By hand, in the settings of the package on npmjs.com: add `publish.yml` of `wjgoarxiv/litpi` as trusted publisher, for
       staged versions only.
-- [ ] The next version goes through the workflow. It is the first one with provenance.
+- [x] The next version goes through the workflow. It is the first one with provenance.

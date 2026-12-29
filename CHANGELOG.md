@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2 - 2026-12-29
+
+- In a terminal, the commands of `npx @litfamily/litpi` have screens: cards for the questions, a dial for the handoff note, the plan
+  and the work with a clock. Elsewhere the plain lines stay, and `ROUND_ENDS:` is a new one.
+- `install` also asks how answers should be worded and which model the helpers use, or takes `--style` and `--helper-model`. The model you
+  talk to stays your own choice in pi or oh-my-pi.
+- `lit style eli5` and `lit style asd-ste100` make answers simpler or plainer, `lit style off` ends that.
+- The LIT picture of the LitFamily stands above the card when a session opens, and for a few seconds when a `lit` prompt starts a skill.
+- The round ends of the labels work in more terminals, also over SSH, in tmux and in WSL. `install` asks whether you see them, LitPi keeps
+  the answer for each terminal, and `lit doctor` says what to set where they are missing. On Linux a small icon font is added if there is none.
+- In Windows Terminal the card writes `git` before the branch. The sign it had there showed as a box.
+
 ## 0.1.1 - 2026-12-29
 
 - LitPi works as in 0.1.0. This version was built and sent to npm by the repository's own workflow, so npm shows the commit it

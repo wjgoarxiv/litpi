@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { createCore } from '../lib/core.mjs';
 import { connectOmp } from '../lib/omp.mjs';
 import { connectPi } from '../lib/pi.mjs';
+import { settingsDir, updateState } from '../lib/state.mjs';
 
 function host(connect, parts, extra = {}) {
   const ctx = { cwd: '/work', ...extra };
@@ -141,4 +144,38 @@ test('the package entry picks the adapter from the host API', async () => {
   };
   assert.ok(events({}).includes('agent_before_settle'));
   assert.ok(events({ zod: {} }).includes('session_stop'));
+});
+
+test('the chosen style joins the system prompt in the form each program has, and only where a person reads', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'litpi-style-'));
+  const before = process.env.LITPI_HOME;
+  process.env.LITPI_HOME = home;
+  t.after(() => {
+    if (before === undefined) delete process.env.LITPI_HOME;
+    else process.env.LITPI_HOME = before;
+    rmSync(home, { recursive: true, force: true });
+  });
+  const plain = { agentStart: () => null };
+  assert.equal(await host(connectPi, plain)('before_agent_start', { prompt: 'x', systemPrompt: 'base' }), undefined);
+  await updateState(settingsDir(home), (state) => ({ ...state, style: 'eli5' }));
+  const { systemPrompt } = await host(connectPi, plain)('before_agent_start', { prompt: 'x', systemPrompt: 'base' });
+  assert.match(systemPrompt, /^base\n\n# How to word your answers[\s\S]*five-year-old[\s\S]*Never leave out a failure/u);
+  const parts = (await host(connectOmp, plain)('before_agent_start', { prompt: 'x', systemPrompt: ['a', 'b'] })).systemPrompt;
+  assert.deepEqual([parts.slice(0, 2), parts.length], [['a', 'b'], 3]);
+  assert.equal(await host(connectOmp, plain, { hasUI: false })('before_agent_start', { prompt: 'x', systemPrompt: ['a'] }), undefined);
+});
+test('oh-my-pi: the review helper gets the chosen model, any other agent its own', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'litpi-model-'));
+  const before = process.env.LITPI_HOME;
+  process.env.LITPI_HOME = home;
+  t.after(() => {
+    if (before === undefined) delete process.env.LITPI_HOME;
+    else process.env.LITPI_HOME = before;
+    rmSync(home, { recursive: true, force: true });
+  });
+  const fire = host(connectOmp, {}, { model: { provider: 'one', id: 'large' } });
+  assert.equal(await fire('before_subagent_spawn', { agent: 'litpi-reviewer' }), undefined);
+  await updateState(settingsDir(home), (state) => ({ ...state, helperModel: 'one/small' }));
+  assert.deepEqual(await fire('before_subagent_spawn', { agent: 'litpi-reviewer' }), { model: ['one/small', 'one/large'] });
+  assert.equal(await fire('before_subagent_spawn', { agent: 'scout' }), undefined);
 });

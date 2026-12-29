@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { taskTool } from '../lib/helpers.mjs';
+import { settingsDir, updateState } from '../lib/state.mjs';
 
 // Stands in for pi: it answers with what it was given, or fails the way the task says.
 const PROGRAM = `
@@ -103,4 +104,29 @@ test('a program left running does not hold the answer back, and half an answer i
 });
 test('what the helpers cost is told, for the card', async () => {
   assert.equal((await run({ tasks: [{ name: 'a', task: 'costs' }, { name: 'b', task: 'costs' }] })).cost, 1.5);
+});
+
+test('helpers take the model the user chose for them, and the one of the session when that cannot be used', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'litpi-home-'));
+  const before = process.env.LITPI_HOME;
+  process.env.LITPI_HOME = home;
+  try {
+    const known = { provider: 'router', id: 'maker/small' };
+    const ctx = { model: { provider: 'local', id: 'big' }, modelRegistry: { find: (provider, id) => (provider === known.provider && id === known.id ? known : undefined), hasConfiguredAuth: () => signedIn } };
+    let signedIn = true;
+    const used = async () => {
+      const answer = await run({ tasks: [{ name: 'A', task: 'Do it.' }] }, ctx);
+      const { words } = JSON.parse(/\{.*\}/u.exec(answer.text)[0]);
+      return [words[words.indexOf('--model') + 1], /Tell the user.*router\/maker\/small/u.test(answer.text)];
+    };
+    assert.deepEqual(await used(), ['local/big', false]);
+    await updateState(settingsDir(home), (state) => ({ ...state, helperModel: 'router/maker/small' }));
+    assert.deepEqual(await used(), ['router/maker/small', false]);
+    signedIn = false;
+    assert.deepEqual(await used(), ['local/big', true]);
+  } finally {
+    if (before === undefined) delete process.env.LITPI_HOME;
+    else process.env.LITPI_HOME = before;
+    rmSync(home, { recursive: true, force: true });
+  }
 });

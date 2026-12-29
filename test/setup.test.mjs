@@ -185,7 +185,7 @@ test('doctor speaks JSON, names the package when it runs from npm, and sees two 
   const { version, lines } = JSON.parse(cli('doctor', '--json').text);
   assert.match(version, /^\d/u);
   assert.ok(lines.every(({ state, text }) => ['ok', 'note', 'fail'].includes(state) && text));
-  const notes = (root) => examine({ cwd: top, env, home, node: '24.0.0', root }).filter(([state]) => state === 'note').map(([, text]) => text).join('\n');
+  const notes = (root) => examine({ cwd: top, env: { ...env, TERM_PROGRAM: 'ghostty' }, home, node: '24.0.0', root }).filter(([state]) => state === 'note').map(([, text]) => text).join('\n');
   const cache = notes(join(home, '.npm/_npx/0a1b/node_modules/@litfamily/litpi/'));
   assert.match(cache, /Add it with: pi install npm:@litfamily\/litpi\n[\s\S]*Add it with: omp plugin install @litfamily\/litpi$/u);
   assert.match(notes(join(top, 'copy/')), /Add it with: pi install .*copy\n/u);
@@ -209,6 +209,11 @@ test('the guide, the help and both READMEs name the same commands', () => {
 
 test('the percent of the handoff note is one that `lit handoff auto` takes too', async () => {
   for (const wrong of ['0', '96', '4o', '']) await assert.rejects(setup('install', { 'auto-handoff': wrong }, { say() {}, ask: null }), /1 to 95/u, wrong);
+});
+
+test('a style or a helper model that cannot be is refused before anything runs', async () => {
+  await assert.rejects(setup('install', { style: 'poem' }, { say() {}, ask: null }), /eli5, asd-ste100 or off/u);
+  for (const wrong of ['small', 'a/b c', '']) await assert.rejects(setup('install', { 'helper-model': wrong }, { say() {}, ask: null }), /provider\/model/u, wrong);
 });
 
 test('oh-my-pi keeps its packages elsewhere when its own settings say so', () => {

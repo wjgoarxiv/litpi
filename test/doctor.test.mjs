@@ -10,7 +10,7 @@ import { createWorkflow } from '../lib/workflow.mjs';
 function setup(programs) {
   const [cwd, home, bin] = [1, 2, 3].map(() => mkdtempSync(join(tmpdir(), 'litpi-')));
   for (const program of programs) writeFileSync(join(bin, program), '', { mode: 0o755 });
-  const look = (more = {}) => examine({ cwd, home, env: { PATH: bin }, node: '24.0.0', ...more });
+  const look = (more = {}) => examine({ cwd, home, env: { PATH: bin, TERM_PROGRAM: 'ghostty' }, node: '24.0.0', ...more });
   return { cwd, home, bin, look };
 }
 const put = (path, value) => {

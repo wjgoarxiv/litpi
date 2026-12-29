@@ -178,14 +178,14 @@ test('a fetch that fails says why and leaves nothing', async () => {
   renameSync(`${source}-away`, source);
   rmSync(join(source, EDITION, 'lit-xlsx'), { recursive: true });
   await assert.rejects(call(['install', 'lit-docx', 'lit-xlsx'], { yes: true, from: source }), /has no .*lit-xlsx/u);
-  assert.throws(() => fetchEdition(['lit-docx'], { env: { ...env, PATH: temporary } }), only('git was not found, and the skills are fetched with it'));
+  await assert.rejects(fetchEdition(['lit-docx'], { env: { ...env, PATH: temporary } }), only('git was not found, and the skills are fetched with it'));
   assert.deepEqual([inHome(home), kept(skills)], [['.gitconfig'], []]);
 });
-test('a git that hangs is ended', { skip: process.platform === 'win32' && 'the stand-in is a shell script' }, () => {
+test('a git that hangs is ended', { skip: process.platform === 'win32' && 'the stand-in is a shell script' }, async () => {
   const { env, temporary } = box();
   writeFileSync(join(temporary, 'git'), '#!/bin/sh\nsleep 20\n', { mode: 0o755 });
   const start = Date.now();
-  assert.throws(() => fetchEdition(['lit-docx'], { env: { ...env, PATH: `${temporary}${delimiter}${env.PATH}` }, limit: 300 }), /git did not finish/u);
+  await assert.rejects(fetchEdition(['lit-docx'], { env: { ...env, PATH: `${temporary}${delimiter}${env.PATH}` }, limit: 300 }), /git did not finish/u);
   assert.ok(Date.now() - start < 10000);
 });
 test('a copy that cannot be recorded is taken back', { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'needs folder rights' }, async () => {

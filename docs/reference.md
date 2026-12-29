@@ -22,8 +22,8 @@ jobs fits it well, LitPi tells the agent about the matching instructions, once p
 
 LitPi works the same way in both programs. `lit review` gives a change of about 200 lines or more to five helpers side by
 side, and a smaller one gets the five looks one after another. oh-my-pi has helpers of its own; in pi LitPi brings a
-`task` tool for them, unless you already have one. Each helper is another pi with an empty conversation and the model of
-your session, so it costs tokens like any session, and the guard of a running plan checks it too. oh-my-pi also has its
+`task` tool for them, unless you already have one. Each helper is another pi with an empty conversation, so it
+costs tokens like any session, and the guard of a running plan checks it too. oh-my-pi also has its
 own language server and browser tools; in pi the agent uses the project's own commands for that.
 
 Decks, Word and Excel files, figures and films come from a separate collection,
@@ -110,7 +110,23 @@ still runs, type `lit pause` first and wait until the agent stops.
 - **It works for the last plan only.** The next `lit start work` replaces the copy. When no copy can be made, for example because it
   needs too much room or over 20 seconds, the plan starts anyway and LitPi says that undo will not work.
 
+### The model of the helpers
+
+Helpers use the model of your session until you choose another one. `install` shows the providers you are signed in to in pi and oh-my-pi,
+then the models of the one you pick. With nobody signed in it does not ask. `--helper-model <provider/model>` sets it without the cards; `--helper-model same` goes back. In pi the choice counts for every helper, in oh-my-pi for the
+review helper of LitPi and for no other agent. When the chosen model cannot be used, the helpers take the one of the session.
+
+### How answers are worded
+
+`lit style eli5` makes the agent use small words and say only what matters. `lit style asd-ste100` asks for plain technical language: short
+sentences, one word for one thing, one step at a time. `lit style off` ends it, and `lit style` says what is set. `install` asks for it too, or
+takes `--style`. It counts for every project, from your next prompt on, in the language you write in. It is about what the agent says to
+you; code, files and commit messages stay as they are. Helpers and runs without a screen do not get it.
+
 ## The card and the status line
+
+When a session opens, the LIT picture stands above the card until your first prompt. It comes back for a few seconds when a `lit` prompt
+starts a skill, with the name of that skill. It is only drawn: the model never reads it. A window under 24 columns or 28 rows has none.
 
 The card above the input shows where the work stands:
 
@@ -124,7 +140,7 @@ The card above the input shows where the work stands:
 
 The card is in colour and moves while the agent works; a wide window adds a small sunset. It shows the step, the running tool
 and how long it takes, each helper of a review, the skills this session used, the context, the cost and the branch. Its frame turns
-amber with `YOUR TURN` when something waits for you, and green when a plan is done. A window under 40 columns or 20 rows gets one line.
+amber with `YOUR TURN` when something waits for you, and green when a plan is done. A window under 24 columns or 20 rows gets one line.
 
 A status line stands under the input, with your last words below it:
 
@@ -140,15 +156,40 @@ branch, the number of changed files and how many commits you are ahead (`↑`) o
 `lit handoff auto on 40` lets the agent write `HANDOFF.md` by itself once 40% of the context is used, so nothing is lost when you type
 `/compact`. The line then shows `handoff@40%`. It is off until you ask for it, counts for every project, and `lit handoff auto off` stops it.
 
-`LITPI_HUD_MOTION=off` keeps the card still, `NO_COLOR=1` takes the colour away, and `LITPI_HUD_GLYPHS=square` or `round` picks the ends of
-the labels. After an update of LitPi, quit the program and start it again; `/reload` keeps the old card.
+`LITPI_HUD_MOTION=off` keeps the card still, and `NO_COLOR=1` takes the colour away. After an update of LitPi, quit the
+program and start it again; `/reload` keeps the old card.
+
+### Round ends
+
+The labels and gauges of the card can have round ends. They are two characters that most fonts lack, and a terminal that has them
+nowhere shows boxes.
+
+- **Ghostty, kitty, WezTerm, the terminal of VS Code and Windows Terminal** (1.21 or newer) draw them by themselves. There is nothing to do.
+- **In other terminals only you can see it.** `install` shows a sample and asks whether its ends are round. LitPi keeps the answer for this
+  terminal. If you see boxes, change the terminal as below, run `install` again and answer once more.
+- **On macOS** a terminal uses only the font that is set in it, so LitPi adds none, and the ends stay square until you answer. In iTerm2 turn
+  on "Use built-in Powerline glyphs" under Settings > Profiles > Text; no font is needed. For Terminal run
+  `brew install --cask font-meslo-lg-nerd-font`, then pick "MesloLGS Nerd Font" under Settings > Profiles > Text. Any complete
+  [Nerd Font](https://www.nerdfonts.com) does.
+- **On Linux** a terminal can take the characters from any installed font. When there is no icon font, `install` and `update` add
+  `SymbolsNerdFontMono-Regular.ttf` and its licence to `~/.local/share/fonts`. They come from the
+  [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) release on GitHub and are checked before they are used. LitPi replaces no font, and
+  `uninstall` takes out only what it added.
+- **On Windows** Windows Terminal does not always give its name, for example in a window that Windows opened for another program, or in WSL.
+  Then the ends stay square until you ran `install` and answered. In WSL LitPi adds no font, because the terminal uses those of Windows.
+- **Over SSH** LitPi cannot know the terminal in front of you, unless it is one like kitty or Ghostty that gives its name. The ends stay square
+  until you ran `install` on that machine and answered.
+
+`LITPI_HUD_GLYPHS=square` or `round` decides it without a question; `square` also keeps the font from being added. `lit doctor` says which
+ends you get, why, and what would change it.
 
 ## What it writes
 
 - `plans/` and `HANDOFF.md` in your project, when you ask for a plan or a note.
 - `~/.litpi`, which holds the state of a running plan, outside your project. In it, `pictures` has the copies for `lit undo`, and
   `put-aside` the files an undo moved away and the added skills you had changed. LitPi never empties `put-aside`; delete what
-  you no longer need. `extensions.json` lists the skills LitPi added, or that you did not want them.
+  you no longer need. `extensions.json` lists the skills LitPi added, or that you did not want them, and `fonts.json` the font files.
+- On Linux the icon font and its licence in your font folder, if there was none. See [Round ends](#round-ends).
 - `~/.agents/skills`, one folder for each skill you said yes to.
 - pi and oh-my-pi keep the package itself where they keep every package. The installer calls their own commands for that.
 
