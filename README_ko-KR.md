@@ -64,6 +64,9 @@ pi와 oh-my-pi가 있는지 찾아보고 몇 가지를 묻습니다. 어느 쪽�
 명령(`pi install`, `omp plugin install`)입니다. `npx @litfamily/litpi@latest install --dry-run`은 명령만 보여 줍니다.
 지금 pi가 폴더에 있는 LitPi를 쓰고 있다면 npm 패키지로 바꿔 줍니다.
 
+카드의 이름표가 네모로 나오면 `npx @litfamily/litpi@latest install --yes --round-ends round`로 둥글게 바꿀 수 있습니다. 바꾼 뒤 네모 상자가
+보이면 `round` 대신 `square`를 쓰세요. 터미널에 무엇이 필요한지는 [둥근 끝](./docs/reference_ko-KR.md#둥근-끝)에 있습니다.
+
 프로그램을 다시 켜고 `lit doctor`를 쳐 보세요. LitPi에 필요한 것을 하나씩 살피고, 없는 것을 알려 줍니다.
 
 **에이전트에게 맡겨도 됩니다.** 코딩 에이전트에 이렇게 붙여 넣으세요.

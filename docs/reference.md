@@ -164,9 +164,11 @@ program and start it again; `/reload` keeps the old card.
 The labels and gauges of the card can have round ends. They are two characters that most fonts lack, and a terminal that has them
 nowhere shows boxes.
 
-- **Ghostty, kitty, WezTerm, the terminal of VS Code and Windows Terminal** (1.21 or newer) draw them by themselves. There is nothing to do.
+- **Ghostty, kitty, WezTerm, the terminal of VS Code and Windows Terminal** (1.21 or newer) draw them by themselves. An older one may not,
+  so `install` asks there too.
 - **In other terminals only you can see it.** `install` shows a sample and asks whether its ends are round. LitPi keeps the answer for this
-  terminal. If you see boxes, change the terminal as below, run `install` again and answer once more.
+  terminal. If you see boxes, change the terminal as below, run `install` again and answer once more. Without the questions,
+  `install --yes --round-ends round` turns them on and `--round-ends square` turns them off.
 - **On macOS** a terminal uses only the font that is set in it, so LitPi adds none, and the ends stay square until you answer. In iTerm2 turn
   on "Use built-in Powerline glyphs" under Settings > Profiles > Text; no font is needed. For Terminal run
   `brew install --cask font-meslo-lg-nerd-font`, then pick "MesloLGS Nerd Font" under Settings > Profiles > Text. Any complete

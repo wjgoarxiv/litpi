@@ -166,9 +166,11 @@ LitPi를 업데이트한 뒤에는 프로그램을 끝내고 다시 켜세요. `
 카드의 이름표와 게이지는 양 끝을 둥글게 그릴 수 있습니다. 여기에 쓰는 문자 두 개는 대부분의 글꼴에 없어서, 터미널이 어디에서도 찾지
 못하면 네모 상자로 보입니다.
 
-- **Ghostty, kitty, WezTerm, VS Code의 터미널, Windows Terminal**(1.21 이상)은 이 문자를 직접 그립니다. 따로 할 일이 없습니다.
+- **Ghostty, kitty, WezTerm, VS Code의 터미널, Windows Terminal**(1.21 이상)은 이 문자를 직접 그립니다. 옛 버전은
+  못 그릴 수 있어서 `install`이 여기서도 묻습니다.
 - **다른 터미널에서는 직접 봐야 알 수 있습니다.** `install`이 견본을 보여 주고 양 끝이 둥근지 묻습니다. 대답은 터미널마다 따로 기억합니다.
-  네모 상자가 보이면 아래처럼 터미널을 바꾼 뒤 `install`을 다시 실행해서 새로 대답하세요.
+  네모 상자가 보이면 아래처럼 터미널을 바꾼 뒤 `install`을 다시 실행해서 새로 대답하세요. 질문 없이 정하려면
+  `install --yes --round-ends round`로 켜고, `--round-ends square`로 끕니다.
 - **macOS**의 터미널은 설정된 글꼴만 씁니다. 그래서 LitPi는 글꼴을 넣지 않고, 대답하기 전까지 끝을 네모로 둡니다. iTerm2에서는
   Settings > Profiles > Text에서 "Use built-in Powerline glyphs"를 켜세요. 글꼴은 필요 없습니다. 기본 터미널에서는
   `brew install --cask font-meslo-lg-nerd-font`를 실행한 뒤, 설정의 프로파일 > 텍스트에서 "MesloLGS Nerd Font"를 고르세요. 다른

@@ -28,8 +28,8 @@ test('terminals that draw the ends themselves', () => {
     // ssh hands TERM on, and an editor sets its own name on the far side
     { ...SSH, TERM: 'xterm-kitty' }, { ...SSH, TERM: 'xterm-ghostty' }, { ...SSH, TERM_PROGRAM: 'vscode' },
   ]) {
-    assert.equal(roundHere(env, { saved: { [terminalKey(env)]: 'square' }, iconFont: none }), true, JSON.stringify(env));
-    assert.equal(roundState(env, { iconFont: none }).state, 'ready');
+    assert.equal(roundState(env, { iconFont: none }).state, 'ready', JSON.stringify(env));
+    assert.equal(roundHere(env, { saved: { [terminalKey(env)]: 'square' }, iconFont: none }), false, JSON.stringify(env)); // an old version of it does not
   }
   for (const env of [
     ITERM, { TERM_PROGRAM: 'Apple_Terminal' }, { TERM_PROGRAM: 'WarpTerminal' }, { TERM_PROGRAM: 'zed' }, { TERM: 'alacritty' }, { TERM: 'foot' }, {},
@@ -59,7 +59,7 @@ test('over ssh only the terminal itself and a saved answer count', () => {
   const { state, why, fix } = roundState(SSH, { iconFont: none });
   assert.equal(state, 'square');
   assert.match(why, /SSH/u);
-  assert.match(fix, /Nerd Font.*install again and answer/u);
+  assert.match(fix, /Nerd Font.*install --yes --round-ends round$/u);
 });
 
 test('in tmux the marks of the terminal can be old, so a saved answer goes before them', () => {
@@ -77,6 +77,11 @@ test('the name of a terminal', () => {
   assert.equal(terminalKey({ TERM: 'xterm-256color' }), 'xterm-256color');
   assert.equal(terminalKey({ ...SSH, TERM_PROGRAM: 'WezTerm' }), 'ssh wezterm');
   assert.equal(terminalKey({}), 'unknown');
+  // Its own mark names it where TERM is the same for many, but not in tmux, which carries old marks.
+  assert.equal(terminalKey({ WT_SESSION: 'a' }), 'windows terminal');
+  assert.equal(terminalKey({ KITTY_WINDOW_ID: '1', TERM: 'xterm-256color' }), 'kitty');
+  assert.equal(terminalKey({ KITTY_WINDOW_ID: '1', TERM: 'alacritty' }), 'alacritty');
+  assert.equal(terminalKey({ WT_SESSION: 'a', TERM: 'tmux-256color' }), 'tmux-256color');
   assert.ok(terminalKey({ TERM: 'x'.repeat(900) }).length < 80);
 });
 
@@ -91,7 +96,7 @@ test('an answer is kept for each terminal, beside the other settings', async () 
   assert.equal(roundState(ITERM, { saved, iconFont: none }).state, 'ready');
   const no = roundState({ TERM_PROGRAM: 'Apple_Terminal' }, { saved, iconFont: none });
   assert.deepEqual([no.state, no.ask], ['square', true]);
-  assert.match(no.fix, /Nerd Font.*install again and answer/u);
+  assert.match(no.fix, /Nerd Font.*install --yes --round-ends round$/u);
   assert.doesNotMatch(no.fix, /LITPI_/u);
   assert.equal(roundHere({ TERM: 'toString' }, { saved, iconFont: false }), false);
   await assert.rejects(saveRound(dir, ITERM, 'oval'), /round or square/u);
@@ -146,17 +151,17 @@ test('on macOS an installed font never decides, and is not looked for', () => {
   }
   assert.equal(mac({ TERM_PROGRAM: 'ghostty' }).state, 'ready');
   assert.equal(mac(ITERM, { saved: { 'iterm.app': 'round' } }).state, 'ready');
-  assert.match(mac(ITERM).fix, /^turn on "Use built-in Powerline glyphs" .*, then run npx @litfamily\/litpi@latest install again and answer the question$/u);
-  assert.match(mac({ TERM_PROGRAM: 'Apple_Terminal' }).fix, /brew install --cask font-meslo-lg-nerd-font.*"MesloLGS Nerd Font".*install again/u);
+  assert.match(mac(ITERM).fix, /^turn on "Use built-in Powerline glyphs" .*, then run npx @litfamily\/litpi@latest install --yes --round-ends round$/u);
+  assert.match(mac({ TERM_PROGRAM: 'Apple_Terminal' }).fix, /brew install --cask font-meslo-lg-nerd-font.*"MesloLGS Nerd Font".*--round-ends round$/u);
 });
 
 test('a Windows console without a name may be Windows Terminal, so the user is asked', () => {
   const { state, why, fix, ask } = roundState({}, { platform: 'win32', iconFont: none });
   assert.deepEqual([state, ask], ['square', true]);
   assert.match(why, /Windows Terminal.*1\.21/u);
-  assert.equal(fix, 'run npx @litfamily/litpi@latest install again and answer the question');
+  assert.equal(fix, 'run npx @litfamily/litpi@latest install --yes --round-ends round');
   // After a no there is something to change first.
-  assert.match(roundState({}, { platform: 'win32', saved: { unknown: 'square' } }).fix, /^use Windows Terminal 1\.21 or newer, or .*Nerd Font.*install again/u);
+  assert.match(roundState({}, { platform: 'win32', saved: { unknown: 'square' } }).fix, /^use Windows Terminal 1\.21 or newer, or .*Nerd Font.*--round-ends round$/u);
 });
 
 test('in WSL the terminal is a Windows program, so a font of Linux decides nothing', () => {

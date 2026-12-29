@@ -64,6 +64,9 @@ for the usual answer. The model you talk to stays the one you chose in pi or oh-
 to run, which are the programs' own (`pi install`, `omp plugin install`). `npx @litfamily/litpi@latest install --dry-run`
 only shows the commands. If pi runs LitPi from a folder now, the published package takes its place.
 
+Are the labels of the card square in your terminal? `npx @litfamily/litpi@latest install --yes --round-ends round` makes them round. If you
+then see boxes, use `square` instead of `round`; [Round ends](./docs/reference.md#round-ends) says what your terminal needs.
+
 Start the program again and type `lit doctor`. It lists what LitPi needs and names what is missing.
 
 **Let your agent do it.** Paste this into a coding agent:

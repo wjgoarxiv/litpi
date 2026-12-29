@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GUIDE } from '../lib/agent-guide.mjs';
 import { examine } from '../lib/doctor.mjs';
-import { HOSTS } from '../lib/hosts.mjs';
+import { find, HOSTS } from '../lib/hosts.mjs';
 import { setup } from '../lib/setup.mjs';
 import { readState, settingsDir } from '../lib/state.mjs';
 
@@ -70,8 +70,8 @@ test('install, update and uninstall hand over to the programs that are there', (
       return text;
     };
     follows(cli('install', '--yes'), ...INSTALLS);
-    const text = follows(cliWith({ STAND_IN_VERSION: '0.1.1' }, 'update'), `pi update ${NPM}`, 'omp plugin upgrade @litfamily/litpi');
-    assert.match(text, /LitPi 0\.1\.1 is in \(it was 0\.1\.0\)/u);
+    const text = follows(cliWith({ STAND_IN_VERSION: '9.9.10' }, 'update'), `pi update ${NPM}`, 'omp plugin upgrade @litfamily/litpi');
+    assert.match(text, /LitPi 9\.9\.10 is in \(it was 9\.9\.9\)/u);
     follows(cli('uninstall'), `pi remove ${NPM}`, 'omp plugin uninstall @litfamily/litpi');
     assert.equal(cli('update').status, 1);
     follows(cli('uninstall'));
@@ -132,7 +132,7 @@ test('a program that fails is named, the other one is still served, and nothing 
   const { status, text } = cliWith({ STAND_IN_FAILS: 'npm:' }, 'install', '--yes', '--auto-handoff', '40');
   assert.equal(status, 1);
   assert.deepEqual(ran(), INSTALLS);
-  assert.match(text, /pi: LitPi is not in it\nomp: LitPi 0\.1\.0 is in/u);
+  assert.match(text, /pi: LitPi is not in it\nomp: LitPi 9\.9\.9 is in/u);
   assert.match(text, /Not done: pi install/u);
   assert.equal(readState(settingsDir(join(home, '.litpi'))).handoff.percent, 40);
 });
@@ -234,4 +234,12 @@ test('oh-my-pi keeps its packages elsewhere when its own settings say so', () =>
   assert.deepEqual(found({ PI_CONFIG_DIR: '.mine' }), [mine]);
   const work = at(join(home, '.omp/profiles/work'));
   assert.deepEqual([found({ OMP_PROFILE: 'work' }), found({ PI_PROFILE: 'work' }), found({ OMP_PROFILE: '', PI_PROFILE: 'work' }), found({ OMP_PROFILE: 'default' })], [[work], [work], [usual], [usual]]);
+});
+
+test('on Windows a file without an ending, which cannot be started there, does not hide the program', { skip: process.platform !== 'win32' }, () => {
+  const top = mkdtempSync(join(tmpdir(), 'litpi-find-'));
+  put(join(top, 'one/pi'), '#!/bin/sh\n');
+  put(join(top, 'two/pi.cmd'), '@echo ok\r\n');
+  assert.equal(find('pi', `${join(top, 'one')};${join(top, 'two')}`), join(top, 'two/pi.cmd'));
+  assert.equal(find('pi', join(top, 'one')), null);
 });

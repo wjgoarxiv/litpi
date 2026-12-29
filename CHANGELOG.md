@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.3 - 2026-12-29
+
+- Right after a release, `install` and `update` could leave the older version in and still call it done, because npm trusts its list of
+  versions for some minutes. They now ask for a fresh list, and say so when an older version is still there.
+- `install` asks about the round ends in every terminal, also when a program failed and in Windows Terminal, whose old versions do not draw
+  them. If you answer no, the ends stay square there.
+- `install --yes --round-ends round` turns the round ends on without a question, `--round-ends square` turns them off.
+- When a program fails, its row names the reason and the version that is still in, and the card gives the program's own command to try. A
+  program that ends with an error although the newest version is in counts as done, and the error is shown.
+- On Windows the installer no longer picks a file named `pi` or `omp` that Windows cannot start when it stands before the real program on the
+  PATH.
+
 ## 0.1.2 - 2026-12-29
 
 - In a terminal, the commands of `npx @litfamily/litpi` have screens: cards for the questions, a dial for the handoff note, the plan

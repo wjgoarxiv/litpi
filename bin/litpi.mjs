@@ -15,6 +15,7 @@ const HELP = `usage: ${RUN} <command>
 
   install     add LitPi to pi, oh-my-pi or both   [--pi] [--omp] [--dry-run] [--yes] [--auto-handoff <1-95|off>]
                                                   [--style <eli5|asd-ste100|off>] [--helper-model <provider/model|same>]
+                                                  [--round-ends <round|square>]
   install --agent   print a guide for a coding agent that installs LitPi for you
   update      bring the newest LitPi              [--pi] [--omp] [--dry-run]
   uninstall   take LitPi out                      [--pi] [--omp] [--dry-run]
@@ -24,7 +25,7 @@ const HELP = `usage: ${RUN} <command>
   --version
 
 LitPi itself works inside pi or oh-my-pi. Type "lit help" there.`;
-const VALUES = ['auto-handoff', 'style', 'helper-model'];
+const VALUES = ['auto-handoff', 'style', 'helper-model', 'round-ends'];
 const SETUP = ['pi', 'omp', 'dry-run', 'yes'];
 let ui = null;
 const shown = () => {

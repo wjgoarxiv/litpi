@@ -1,6 +1,6 @@
 {
   "name": "@litfamily/litpi",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Plan, build, check and hand off work in pi and oh-my-pi.",
   "keywords": ["pi-package", "pi", "oh-my-pi", "coding-agent", "agent-skills", "planning", "code-review", "context-handoff", "korean"],
   "type": "module",

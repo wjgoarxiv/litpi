@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 const [program, ...words] = process.argv.slice(2);
 if (!program) process.exit(); // `node --test` starts every file under test/
-const { HOME: home, STAND_IN_LOG: log, STAND_IN_FAILS: fails, STAND_IN_VERSION: version = '0.1.0' } = process.env;
+const { HOME: home, STAND_IN_LOG: log, STAND_IN_FAILS: fails, STAND_IN_VERSION: version = '9.9.9', npm_config_prefer_online: fresh } = process.env;
 const NAME = '@litfamily/litpi';
 if (/models/u.test(words[0])) { // it only tells, so the log of what changed something leaves it out
   const models = (process.env[`STAND_IN_MODELS_${program.toUpperCase()}`] ?? '').split(' ').filter(Boolean);
@@ -13,6 +13,7 @@ if (/models/u.test(words[0])) { // it only tells, so the log of what changed som
   process.exit();
 }
 appendFileSync(log, `${[program, ...words].join(' ')}\n`);
+if (fresh !== 'true') throw new Error('npm may answer from an old list');
 if (fails && words.join(' ').includes(fails)) {
   console.error('stand-in: no network');
   process.exit(1);

@@ -12,7 +12,7 @@ import { extensions } from '../lib/extras.mjs';
 import { savedRound } from '../lib/round.mjs';
 import { opening } from '../lib/mark.mjs';
 import { screens, wrap } from '../lib/screens.mjs';
-import { setup } from '../lib/setup.mjs';
+import { reasonOf, setup } from '../lib/setup.mjs';
 import { readState, settingsDir } from '../lib/state.mjs';
 
 const HOST = fileURLToPath(new URL('./fixtures/stand-in-host.mjs', import.meta.url));
@@ -236,7 +236,7 @@ test('install: four questions, the plan, the work and what came of it', async ()
   await press(ENTER);
   assert.equal(await done, 0);
   assert.deepEqual(ran(), ['pi install npm:@litfamily/litpi', 'omp plugin install @litfamily/litpi']);
-  assert.match(text(), /LitPi is in ─[\s\S]*✓ pi +LitPi 0\.1\.0 is in[\s\S]*✓ handoff note +at 40% of the context[\s\S]*✓ answers +ELI5: [\s\S]*· helper model +the one of the conversation\. To choose another, sign in[\s\S]*round ends[\s\S]*extensions install --all[\s\S]*Quit pi and oh-my-pi if open, start again and type +lit doctor/u);
+  assert.match(text(), /LitPi is in ─[\s\S]*✓ pi +LitPi 9\.9\.9 is in[\s\S]*✓ handoff note +at 40% of the context[\s\S]*✓ answers +ELI5: [\s\S]*· helper model +the one of the conversation\. To choose another, sign in[\s\S]*round ends[\s\S]*extensions install --all[\s\S]*Quit pi and oh-my-pi if open, start again and type +lit doctor/u);
   assert.deepEqual(readState(settingsDir(join(home, '.litpi'))).handoff, { on: true, percent: 40 });
   assert.equal(readState(settingsDir(join(home, '.litpi'))).style, 'eli5');
   assert.equal(JSON.parse(readFileSync(join(home, '.litpi/extensions.json'), 'utf8')).declined, true);
@@ -244,7 +244,7 @@ test('install: four questions, the plan, the work and what came of it', async ()
   const again = desk();
   const second = setup('install', {}, { home, env, ui: again.ui });
   await again.until(/YOUR TURN 1\/3/u);
-  assert.match(again.text().replace(/[│\s]+/gu, ' '), /has LitPi 0\.1\.0/u);
+  assert.match(again.text().replace(/[│\s]+/gu, ' '), /has LitPi 9\.9\.9/u);
   await again.press(STOP);
   assert.equal(await second, 1);
   assert.match(again.text(), /Stopped\. Nothing was changed\./u);
@@ -337,7 +337,74 @@ test('a program that fails is named, and what it said is shown', async () => {
   const { home, env } = box('pi', 'omp');
   const { ui, text } = desk();
   assert.equal(await setup('install', { yes: true }, { home, env: { ...env, STAND_IN_FAILS: 'npm:' }, ui }), 1);
-  assert.match(text(), /What pi said:\n +stand-in: no network[\s\S]*NOT DONE[\s\S]*✗ pi +LitPi is not in it[\s\S]*✓ oh-my-pi +LitPi 0\.1\.0 is in[\s\S]*litpi@latest install/u);
+  assert.match(text(), /What pi said:\n +stand-in: no network[\s\S]*NOT DONE[\s\S]*✗ pi +LitPi is not in it: stand-in: no network[\s\S]*✓ oh-my-pi +LitPi 9\.9\.9 is in[\s\S]*To try again: +pi install npm:@litfamily\/litpi/u);
+});
+test('an install that fails over an older version says that the old one is still there, and still asks about the round ends', async () => {
+  const { home, env } = box('pi', 'omp');
+  const there = { ...env, LITPI_HUD_GLYPHS: '', SSH_TTY: '/dev/ttys1' };
+  await setup('install', { yes: true }, { home, env: { ...there, STAND_IN_VERSION: '0.1.0' }, say() {} });
+  const { ui, press, until, text } = desk();
+  const done = setup('install', { 'auto-handoff': 'off', style: 'off' }, { home, env: { ...there, STAND_IN_FAILS: 'install' }, ui });
+  await until(/YOUR TURN 1\/2/u);
+  await press(ENTER);
+  await until(/YOUR TURN 2\/2/u);
+  await press('n');
+  await until(/Enter runs this/u);
+  await press(ENTER);
+  await until(/Are both ends of this pill round\?/u);
+  await press('y');
+  assert.equal(await done, 1);
+  assert.match(text(), /NOT DONE[\s\S]*✗ pi +still LitPi 0\.1\.0: stand-in: no network[\s\S]*✗ oh-my-pi +still LitPi 0\.1\.0: stand-in: no network[\s\S]*✓ round ends/u);
+  assert.equal(savedRound(settingsDir(join(home, '.litpi')))['ssh xterm-256color'], 'round');
+});
+test('a program that ends with an error although the version is in: done, and the error is shown', async () => {
+  const { home, env } = box('pi', 'omp');
+  assert.equal(await setup('install', { yes: true }, { home, env, say() {} }), 0);
+  const { ui, text } = desk();
+  assert.equal(await setup('install', { yes: true, 'auto-handoff': '40' }, { home, env: { ...env, STAND_IN_FAILS: 'install' }, ui }), 0);
+  assert.match(text().replace(/[│\s]+/gu, ' '), /What pi said: stand-in: no network.*DONE ✓.*✓ pi LitPi 9\.9\.9 is in, although pi ended with an error: stand-in: no network/u);
+  assert.equal(readState(settingsDir(join(home, '.litpi'))).handoff.percent, 40);
+  const lines = [];
+  assert.equal(await setup('install', { yes: true }, { home, env: { ...env, STAND_IN_FAILS: 'install' }, say: (line) => lines.push(line) }), 0);
+  assert.match(lines.join('\n'), /pi: LitPi 9\.9\.9 is in, although pi ended with an error\n/u);
+});
+test('--round-ends answers the question on the round ends, also with --yes', async () => {
+  const { home, env } = box('pi');
+  const there = { ...env, LITPI_HUD_GLYPHS: '', WSL_DISTRO_NAME: 'Ubuntu', TERM: 'xterm-256color' };
+  const go = async (flags) => { const { ui, text } = desk(); assert.equal(await setup('install', { yes: true, ...flags }, { home, env: there, ui }), 0); return text().replace(/[│\s]+/gu, ' '); };
+  assert.match(await go({}), /· round ends square: .* install --yes --round-ends round/u);
+  assert.match(await go({ 'round-ends': 'round' }), /✓ round ends \ue0b6 LitPi \ue0b4/u);
+  assert.match(await go({}), /✓ round ends/u);
+  assert.match(await go({ 'round-ends': 'square' }), /· round ends square/u);
+  await assert.rejects(go({ 'round-ends': 'oval' }), /round or square/u);
+});
+test('a program that ends well but keeps an older version is not called done', async () => {
+  const { home, env } = box('pi');
+  const { ui, text } = desk();
+  assert.equal(await setup('install', { yes: true }, { home, env: { ...env, STAND_IN_VERSION: '0.1.1' }, ui }), 1);
+  assert.match(text().replace(/[│\s]+/gu, ' '), /NOT DONE.*✗ pi still LitPi 0\.1\.1: npm does not hand out \d+\.\d+\.\d+ here yet\. Try again in a few minutes/u);
+});
+test('the round ends are asked about in a terminal that should draw them too, and a no counts there', async () => {
+  const { home, env } = box('pi');
+  const { ui, press, until, text } = desk();
+  const there = { ...env, LITPI_HUD_GLYPHS: '', WT_SESSION: 'a' };
+  const done = setup('install', { 'auto-handoff': 'off', style: 'off' }, { home, env: there, ui });
+  await until(/YOUR TURN/u);
+  await press('n');
+  await until(/Enter runs this/u);
+  await press(ENTER);
+  await until(/Are both ends of this pill round\?/u);
+  assert.match(text(), /▸ y +Yes +both ends are half circles · default/u);
+  await press('n');
+  assert.equal(await done, 0);
+  assert.match(text().replace(/[│\s]+/gu, ' '), /round ends square: you did not see them in this terminal/u);
+  assert.equal(savedRound(settingsDir(join(home, '.litpi')))['windows terminal'], 'square');
+});
+test('the reason in the card is the line that tells most', () => {
+  assert.equal(reasonOf('npm warn old thing\nnpm error code ETARGET\nnpm error A complete log of this run is in: /x\n'), 'npm error code ETARGET');
+  assert.equal(reasonOf('✘ Failed to install x: Error: bun install failed: Resolving\nerror: ConnectionRefused downloading x\n'), 'error: ConnectionRefused downloading x');
+  assert.equal(reasonOf('Installing x...\nsomething odd\n\n'), 'something odd');
+  assert.equal(reasonOf(''), '');
 });
 test('the icon font is a step of its own that never fails the install, and uninstall takes out what LitPi added', { skip: WINDOWS }, async (t) => {
   const { home, env } = box('pi');
@@ -370,7 +437,7 @@ test('--yes asks nothing, a dry run runs nothing, and update and uninstall have 
   assert.match(await go('install', { 'dry-run': true }), /pi install[\s\S]*Nothing was changed/u);
   assert.deepEqual(ran(), []);
   await go('install', { yes: true });
-  assert.match(await go('update', { yes: true }, { STAND_IN_VERSION: '0.1.2' }), /LitPi 0\.1\.2 is in \(it was 0\.1\.0\)/u);
+  assert.match(await go('update', { yes: true }, { STAND_IN_VERSION: '9.9.10' }), /LitPi 9\.9\.10 is in \(it was 9\.9\.9\)/u);
   assert.match(await go('uninstall', {}), /DONE ✓[\s\S]*✓ pi +LitPi is out[\s\S]*~\/\.litpi, and plans\//u);
 });
 test('the extra skills: the list by kind, and a no is the default', async () => {
