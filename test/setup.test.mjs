@@ -243,3 +243,9 @@ test('on Windows a file without an ending, which cannot be started there, does n
   assert.equal(find('pi', `${join(top, 'one')};${join(top, 'two')}`), join(top, 'two/pi.cmd'));
   assert.equal(find('pi', join(top, 'one')), null);
 });
+
+test('what npx hands on of the list of allowed install scripts does not reach the programs, whose npm would refuse it', async () => {
+  const { home, env, cliWith } = box('pi', 'omp');
+  assert.equal(cliWith({ npm_config_allow_scripts: 'esbuild' }, 'install', '--yes').status, 0);
+  assert.equal(await setup('update', {}, { home, env: { ...env, NPM_CONFIG_ALLOW_SCRIPTS: 'esbuild' }, say() {} }), 0);
+});

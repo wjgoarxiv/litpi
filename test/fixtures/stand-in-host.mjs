@@ -13,6 +13,7 @@ if (/models/u.test(words[0])) { // it only tells, so the log of what changed som
   process.exit();
 }
 appendFileSync(log, `${[program, ...words].join(' ')}\n`);
+if (Object.keys(process.env).some((name) => /^npm_config_allow.scripts$/iu.test(name))) throw new Error('npm error code EALLOWSCRIPTS');
 if (fresh !== 'true') throw new Error('npm may answer from an old list');
 if (fails && words.join(' ').includes(fails)) {
   console.error('stand-in: no network');

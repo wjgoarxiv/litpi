@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 - 2026-12-29
+
+- `install` and `update` failed for pi with `EALLOWSCRIPTS` where `allow-scripts` is set for npm and npx is one that hands it on, such as that
+  of npm 11.16. Typed by hand `pi install` worked. Now both do. Your npm settings stay as they are.
+
 ## 0.1.3 - 2026-12-29
 
 - Right after a release, `install` and `update` could leave the older version in and still call it done, because npm trusts its list of
