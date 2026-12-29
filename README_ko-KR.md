@@ -51,7 +51,7 @@ oh-my-pi에는 도우미 기능이 원래 있습니다. 거기서는 LitPi가 �
 
 ## 설치
 
-Node.js 22.19 이상, git, bash, 그리고 모델에 로그인된 pi나 oh-my-pi가 필요합니다. macOS에서 pi 1.12.0과 oh-my-pi 19.8.15로
+Node.js 22.19 이상, git, bash, 그리고 모델에 로그인된 pi나 oh-my-pi가 필요합니다. macOS에서 pi 1.12.0과 oh-my-pi 19.8.16로
 확인했습니다. 윈도우에서는 Git for Windows의 bash가 필요하고, 아직 전체를 확인하지는 못했습니다.
 
 ```bash

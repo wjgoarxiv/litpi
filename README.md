@@ -52,7 +52,7 @@ oh-my-pi has helpers of its own. There LitPi adds the plan, the waiting list, th
 ## Install
 
 You need Node.js 22.19 or newer, git, bash, and pi or oh-my-pi with a model signed in. LitPi was checked with pi 1.12.0
-and oh-my-pi 19.8.15 on macOS. On Windows it needs the bash of Git for Windows, and it has not been checked there as a whole.
+and oh-my-pi 19.8.16 on macOS. On Windows it needs the bash of Git for Windows, and it has not been checked there as a whole.
 
 ```bash
 npx @litfamily/litpi@latest install

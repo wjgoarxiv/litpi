@@ -53,7 +53,7 @@ test('words that answer a run open no skill, and earlier skills stay as chips', 
   assert.equal(live.route.skill, 'litpi-plan');
   live.prompt('lit start work');
   call(live, 'read', { path: '/x/skills/litpi-review/SKILL.md' });
-  assert.deepEqual(live.skills, [{ id: 'review', now: true }, { id: 'start-work', now: true }, { id: 'plan', now: false }]);
+  assert.deepEqual(live.skills, [{ id: 'review', now: true }, { id: 'start-work', now: true }, { id: 'now', now: false }, { id: 'plan', now: false }]);
 });
 
 test('the card knows a question, a saved plan and a finished one', () => {
@@ -82,7 +82,38 @@ test('a session that goes on shows its last skill and an open question', () => {
   const live = createLive();
   live.recall(['lit init', null, 'lit plan a page', 'lit now', 'lit adhd', 'lit 지금', 'lit 어디까지 자세히'], 'Which one?');
   assert.deepEqual([live.route.skill, live.asks, live.step], ['litpi-plan', true, null]);
-  assert.deepEqual(live.skills, [{ id: 'plan', now: false }, { id: 'init', now: false }]);
+  assert.deepEqual(live.skills, [{ id: 'now', now: false }, { id: 'plan', now: false }, { id: 'init', now: false }]);
+});
+
+test('every skill gets a chip, whoever made it and however it was opened', () => {
+  const opened = (take) => { const live = createLive(); take(live); return live.skills.map(({ id }) => id).join(); };
+  for (const [path, id] of [
+    ['/home/me/.agents/skills/lit-pptx/SKILL.md', 'lit-pptx'],
+    ['.pi/skills/my-own/SKILL.md:1-80', 'my-own'],
+    ['C:\\Users\\me\\.agents\\skills\\pdf-tools\\SKILL.md', 'pdf-tools'],
+    ['skill://pdf-tools', 'pdf-tools'],
+    ['skill://pdf-tools/SKILL.md:raw', 'pdf-tools'],
+    ['skill://litpi-review', 'review'],
+    ['/x/skills/pdf-tools/references/a.md', ''],
+    ['skill://pdf-tools/references/a.md', ''],
+    ['https://example.com/skills/pdf-tools/SKILL.md', ''],
+  ]) assert.equal(opened((live) => call(live, 'read', { path })), id, path);
+  assert.equal(opened((live) => call(live, 'read', { path: '/x/skills/gone/SKILL.md' }, true)), '', 'a page that could not be read');
+  const typed = '<skill name="pdf-tools" location="/x/skills/pdf-tools/SKILL.md">\nBody\n</skill>\n\nextract it';
+  for (const message of [
+    { role: 'user', content: [{ type: 'text', text: typed }] }, { role: 'user', content: typed },
+    { role: 'custom', customType: 'skill-prompt', content: 'Body', details: { name: 'pdf-tools' } },
+  ]) assert.equal(opened((live) => live.message(message)), 'pdf-tools');
+  for (const message of [{ role: 'assistant', content: typed }, { role: 'user', content: `See ${typed}` }, { role: 'custom', customType: 'other', details: { name: 'x' } }]) assert.equal(opened((live) => live.message(message)), '');
+  assert.equal(opened((live) => live.recall([typed], '')), 'pdf-tools');
+});
+
+test('a skill of LitPi opened by its command is the work on the card, and another one leaves it', () => {
+  const live = createLive();
+  live.message({ role: 'custom', customType: 'skill-prompt', details: { name: 'litpi-plan' } });
+  assert.equal(live.route.skill, 'litpi-plan');
+  live.message({ role: 'custom', customType: 'skill-prompt', details: { name: 'pdf-tools' } });
+  assert.deepEqual([live.route.skill, live.skills], ['litpi-plan', [{ id: 'pdf-tools', now: true }, { id: 'plan', now: true }]]);
 });
 
 test('helpers are named at once and followed by what the tool reports', () => {

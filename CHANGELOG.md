@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 - 2026-12-29
+
+- The card shows a badge for every skill that opens: your own skills and the extra ones too, those opened with `/skill:name`, and `lit now`.
+  Before, only the skills behind the other `lit` words had one.
+
 ## 0.1.4 - 2026-12-29
 
 - `install` and `update` failed for pi with `EALLOWSCRIPTS` where `allow-scripts` is set for npm and npx is one that hands it on, such as that

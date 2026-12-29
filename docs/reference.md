@@ -139,7 +139,7 @@ The card above the input shows where the work stands:
 ```
 
 The card is in colour and moves while the agent works; a wide window adds a small sunset. It shows the step, the running tool
-and how long it takes, each helper of a review, the skills this session used, the context, the cost and the branch. Its frame turns
+and how long it takes, each helper of a review, a badge for each skill this session used (LitPi's, your own and the extra ones), the context, the cost and the branch. Its frame turns
 amber with `YOUR TURN` when something waits for you, and green when a plan is done. A window under 24 columns or 20 rows gets one line.
 
 A status line stands under the input, with your last words below it:
