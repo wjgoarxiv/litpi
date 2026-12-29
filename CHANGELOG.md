@@ -3,10 +3,12 @@
 ## Unreleased
 
 - In the Tern terminal, oh-my-pi cut the card and the line below the input at the right and laid a "fallback" badge over them. Now both fit
-  their box at every width, dark or light, with everything they told before, and the card has the frame, the pills and the sunset it has in
-  other terminals, and it moves as they do while work runs: badges, comet,
-  stars and sea. The LIT picture is whole too.
-  Other terminals, tmux and pi show what they did.
+  their box at every width, down to a phone, dark or light. The card has the frame, the pills and the sunset it has in other terminals, and
+  moves as they do while work runs: badges, comet, stars and sea. It says the stages, the plan's count and next task, the running tool with
+  its time, helpers, skills, context, branch and model. The line below the input says version, model, context, `handoff@N%`, the 5-hour and
+  weekly limits with the time until each starts again, the branch and your last request, with gauges, and goes on in a second row where one is too narrow. In a low window each
+  keeps one row. Costs and the count of changed files show in other terminals only. The LIT picture
+  is whole too. Other terminals, tmux and pi show what they did.
 
 ## 0.1.5 - 2026-12-29
 

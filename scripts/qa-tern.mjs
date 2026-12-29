@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const ENTRY = join(dirname(fileURLToPath(import.meta.url)), '..', 'extensions', 'litpi.ts');
-const SIZES = [[700, 900], [1100, 900], [1486, 900], [1100, 430]];
+const SIZES = [[402, 874], [700, 900], [1100, 430], [1486, 900], [1100, 900]]; // the first is as narrow as a phone, the third as low as over its keyboard
+const USUAL = SIZES.at(-1);
 const scratch = process.argv[2] && resolve(process.argv[2]);
 if (!scratch) throw new Error('usage: node scripts/qa-tern.mjs <scratch folder>');
 const find = (name, ...places) => [...(process.env.PATH ?? '').split(delimiter).filter(Boolean).map((folder) => join(folder, name)), ...places].find((path) => {
@@ -82,7 +83,7 @@ const env = { PATH: `${dirname(process.execPath)}:/usr/local/bin:/usr/bin:/bin:/
 const ran = promisify(execFile);
 const ctl = async (...words) => JSON.parse((await ran(tern, ['ctl', '--control', control, ...words], { env, maxBuffer: 1 << 26 })).stdout);
 const boxes = async (selector) => (await ctl('dump', selector)).elements.filter(({ visible }) => visible);
-const words = async (selector) => (await ctl('tree', selector)).nodes.map(({ text }) => text ?? '').join(' ');
+const words = async (selector) => (await ctl('tree', selector)).nodes.map(({ text }) => text ?? '').join(' ').replaceAll(/\s+/gu, ' ');
 const lines = [];
 const check = (label, wrong) => { lines.push(`${wrong.length ? 'FAIL' : 'PASS'} | ${label}${wrong.length ? ` | ${wrong.join('; ')}` : ''}`); };
 
@@ -97,15 +98,17 @@ async function faults(height) {
     const [box] = await boxes(`[data-role="litpi.${part}"]`);
     if (!box) { wrong.push(`litpi.${part} is not there`); continue; }
     const [x, y, wide, high] = box.rect;
+    if (height < 460 && high > 32) wrong.push(`litpi.${part} is ${high} px high in a low window, and one row is enough`);
     if (y < 0 || y + high > height) wrong.push(`litpi.${part} leaves the window`);
     const out = (await boxes(`[data-role="litpi.${part}"] *`))
       .filter(({ path }) => !/\.sf-spin[^>]*>/u.test(path)) // the frames of a waiting sign stand in a row behind a window of one
-      .filter(({ rect: [left, up, w, h] }) => left < x - 1 || up < y - 1 || left + w > x + wide + 1 || up + h > y + high + 1);
+      .filter(({ rect: [left, up, w, h] }) => left < x - 1 || up < y - 1 || left + w > x + wide + 1 || up + h > y + high + 1)
+      .filter(({ rect: [, up] }) => height >= 460 || up < y + high - 1); // in a low window the rows below the first are cut off whole
     if (out.length > 0) wrong.push(`${out.length} pieces leave litpi.${part}, the first is ${out[0].path.split('>').at(-1)}`);
   }
   return wrong;
 }
-async function shoot(label, [width, height] = SIZES[1]) {
+async function shoot(label, [width, height] = USUAL) {
   await ctl('size', String(width), String(height), '1');
   await pause(700); // the program answers the new size
   const name = `${label}-${width}x${height}`;

@@ -4,7 +4,7 @@ import { drawCard, drawRow } from '../lib/card.mjs';
 import { createCore } from '../lib/core.mjs';
 import { DRESS } from '../lib/dress.mjs';
 import { drawMark } from '../lib/mark.mjs';
-import { createView, nodesHere } from '../lib/native.mjs';
+import { createView, nodesHere, stagesOf } from '../lib/native.mjs';
 import { connectOmp } from '../lib/omp.mjs';
 
 const TERN = { TERM_PROGRAM: 'tern', TERM: 'xterm-256color' };
@@ -50,19 +50,21 @@ const view = (change, looks = LOOKS) => {
   return made;
 };
 
-test('the nodes tell in every state what the rows of the card and of the line below tell, in the same words', () => {
+test('the nodes tell in every state what the rows of the card and of the line below tell', () => {
   for (const change of [
     {}, { helpers: HELPERS, run: null }, { run: { ...RUN, waiting: 2, waitsForX: true } }, { working: false, run: { ...RUN, paused: true } }, { working: false, run: { ...RUN, mine: false } },
     { ...REST, asks: true, route: { skill: 'litpi-plan', word: 'plan' }, word: null }, { ...REST, planned: 'csv', route: { skill: 'litpi-plan', word: 'plan' } }, { ...REST, finished: { name: 'csv', total: 3, at: 0 } },
     { run: null, step: { at: 2 }, route: { skill: 'litpi-loop' } }, { ...REST, word: null, skills: [], percent: null, model: null, limits: null, handoff: null, last: '' },
   ]) {
-    const facts = { ...FACTS, ...change };
+    // In Tern the card says less than its rows, as it does for other programs there: no costs, no steps of a helper, no times
+    // of a window, of git the branch alone, and one hint for a chat without work.
+    const facts = { ...FACTS, git: 'main', cost: 0, ...change, limits: change.limits === null ? null : { five: { percent: 80 }, week: { percent: 10 } }, ...(change.helpers ? { helpers: [] } : {}) };
     const made = view(change);
     const shown = wordsOf(grown([made.card(TALL), made.row(TALL)])).replaceAll(/\s+/gu, ' ');
     const plain = { depth: 0, round: false, motion: false, rows: 40 };
     const rows = [...drawCard(facts, 120, plain), ...drawRow(facts, 200, plain)].join('\n');
     // Borders, gauges and rails are drawn otherwise, and the clock is a node of its own.
-    const told = rows.replaceAll(/[#░▏▎▍▌▋▊▉█]+-*|-{2,}|[╭╮╰╯│─━[\]]| \| |[-\\|/] (?=bash|thinking)|\b0:12\b|\b1:00\b/gu, ' ').split(/\s+/u).filter(Boolean);
+    const told = rows.replaceAll(/[#░▏▎▍▌▋▊▉█]+-*|-{2,}|[╭╮╰╯│─━[\]]| \| |[-\\|/] (?=bash|thinking)|[◔◑◕]|● (?=5h|1w)|\b0:12\b|\b1:00\b|\basked\b|\banswer\b|all 3 rows are done|lit help lists all|\?(?=\/1m)/gu, ' ').split(/\s+/u).filter(Boolean);
     for (const word of told) assert.ok(shown.includes(word), `${word} is missing in ${shown}`);
   }
 });
@@ -81,6 +83,32 @@ test('the clock and the waiting sign are the terminal\'s own, and only what chan
   assert.equal(sets, 0);
   counted.update({ ...FACTS, tool: { name: 'read', at: NOW } });
   assert.equal(sets, 1);
+});
+
+test('the stages are the five of the family, or the steps of the build loop', () => {
+  const told = (facts) => stagesOf(facts)?.map(([name, state]) => ({ done: `${name} ✓`, now: `[${name}]`, todo: name })[state]).join(' ') ?? null;
+  assert.equal(told({ run: RUN }), 'interview ✓ plan ✓ [work 2/5] review done');
+  assert.equal(told({ finished: { total: 3 } }), 'interview ✓ plan ✓ work ✓ review ✓ done ✓');
+  assert.equal(told({ route: { skill: 'litpi-interview' } }), '[interview] plan work review done');
+  assert.equal(told({ route: { skill: 'litpi-plan' }, planned: 'csv' }), 'interview ✓ plan ✓ [work] review done');
+  assert.equal(told({ route: { skill: 'litpi-review' } }), 'interview ✓ plan ✓ work ✓ [review] done');
+  assert.equal(told({ step: { at: 3, passed: true }, route: { skill: 'litpi-loop' } }), 'PIN ✓ RED ✓ GREEN ✓ VERIFY ✓ [REVIEW] RECORD');
+  assert.equal(told({ route: { skill: 'litpi-browser' } }), null);
+});
+
+test('helpers: those at work first, three of them, the others as a number', () => {
+  const shown = wordsOf(grown([view({ helpers: HELPERS }).card(TALL)])).replaceAll(/\s+/gu, ' ');
+  assert.match(shown, /├─ ● code ━━━━ running ├─ ✓ goal ━━━━ back └─ ○ tests ━━━━ waiting \+1 more/u);
+});
+
+test('the line below the input: a limit nobody told has no gauge, and a low window has no last request', () => {
+  const row = (change, rows) => grown([view(change).row(() => rows)]);
+  assert.equal(all(row({}, 40)).filter(({ kind }) => kind === 'progress').length, 3);
+  const bare = row({ percent: null, limits: null }, 40);
+  assert.equal(all(bare).filter(({ kind }) => kind === 'progress').length, 0);
+  assert.match(wordsOf(row({}, 40)).replaceAll(/\s+/gu, ' '), /5h 80% ↻ 3h0m │ 1w 10% ↻ 2d12h │ git/u);
+  assert.match(wordsOf(bare).replaceAll(/\s+/gu, ' '), /ctx --%\/1m │ handoff@40% │ 5h --% │ 1w --% │ git main └─ lit start work/u);
+  assert.doesNotMatch(wordsOf(row({}, 20)), /lit start work/u);
 });
 
 test('the picture is whole and narrower than the box, and a low window has none', () => {
@@ -110,18 +138,19 @@ function host(id, load) {
 }
 
 test('the style sheet names only parts the card has, and a card whose sheet cannot be sent still stands', async () => {
-  const parts = new Set(all(grown([view({ helpers: HELPERS }).card(TALL)])).map(({ props }) => props.role));
+  const parts = new Set([...all(grown([view({ helpers: HELPERS }).card(TALL)])), ...all(grown([view({}).row(TALL)])), ...all(grown([view({}).card(() => 20)]))].map(({ props }) => props.role));
   for (const [, role] of DRESS.matchAll(/data-role="(litpi\.[a-z]+)"/gu)) assert.ok(parts.has(role), role);
   const { made, fire } = host('undressed', async () => ({ ...kit, dress: () => { throw new Error('no sheets here'); } }));
   await fire('session_start');
   assert.match(wordsOf(grown(made.litpi.at(-1))), /READY/u);
 });
 
-test('in Tern the card is made of nodes that follow the session without a timer', async () => {
+test('in Tern the card is made of nodes that follow the session, with one timer a minute for the time of a limit', async () => {
   let clean;
-  const { setInterval } = globalThis;
-  let ticks = 0;
-  globalThis.setInterval = (...given) => { ticks += 1; return setInterval(...given); };
+  const { setInterval, clearInterval } = globalThis;
+  const ticks = [];
+  globalThis.setInterval = (call, every) => { const timer = setInterval(call, every); ticks.push({ timer, every }); return timer; };
+  globalThis.clearInterval = (timer) => { const at = ticks.findIndex((one) => one.timer === timer); if (at >= 0) ticks.splice(at, 1); clearInterval(timer); };
   const { made, fire } = host('nodes', async () => ({ ...kit, onCleanup: (call) => { clean = call; } }));
   await fire('session_start');
   const words = () => wordsOf(grown(made.litpi.at(-1)));
@@ -130,9 +159,10 @@ test('in Tern the card is made of nodes that follow the session without a timer'
   assert.match(words(), /WORK/u);
   assert.match(wordsOf(grown(made['litpi-row'][0])), /🔥LIT v/u);
   assert.equal(made.litpi.length, 1);
-  globalThis.setInterval = setInterval;
-  assert.equal(ticks, 0);
+  assert.deepEqual(ticks.map(({ every }) => every), [60000]);
   clean(); // the program threw the card away
+  assert.equal(ticks.length, 0);
+  Object.assign(globalThis, { setInterval, clearInterval });
   await fire('turn_end');
   assert.equal(made.litpi.length, 2);
   clean();
