@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.7 - 2026-12-30
 
 - The README says how the card shows in the Tern terminal.
 
