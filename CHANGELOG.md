@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 - 2026-12-30
 
 - In the Tern terminal, oh-my-pi cut the card and the line below the input at the right and laid a "fallback" badge over them. Now both fit
   their box at every width, down to a phone, dark or light. The card has the frame, the pills and the sunset it has in other terminals, and
