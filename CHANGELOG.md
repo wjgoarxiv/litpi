@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The README says how the card shows in the Tern terminal.
+
 ## 0.1.6 - 2026-12-30
 
 - In the Tern terminal, oh-my-pi cut the card and the line below the input at the right and laid a "fallback" badge over them. Now both fit
