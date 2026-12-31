@@ -193,6 +193,6 @@ expect-node ".chat.waiting + .chat.working"
       writeFileSync(join(plugin, name), text.replace(from, to));
     };
     change('list.luau', 'RETRY = 60 * 1000', 'RETRY = 15000');
-    change('list.luau', 'view.render(', 'if #model.rows == 1 then error("no drawing") end\n\tview.render(');
+    change('list.luau', 'chat(list, row)\n', 'chat(list, row)\n\t\t\t\tif #model.rows == 1 then error("no drawing") end\n');
   } });
 });

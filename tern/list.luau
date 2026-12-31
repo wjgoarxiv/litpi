@@ -3,7 +3,13 @@ local MARK = { waiting = "?", failed = "!", finished = "✓", working = "", rest
 local RETRY = 60 * 1000 -- after a drawing that failed
 
 local kit = tern.kit
-local view = kit.view()
+local view, place = nil, ""
+
+--- A view that failed in the middle draws nothing any more. So each try has its own, in a place of its own.
+local function stage(ui, name)
+	view, place = kit.view(), name
+	ui.el(place, "", "div")
+end
 
 local function chat(parent, row)
 	local box = kit.el(parent, "c" .. tostring(row.pane), "button", {
@@ -33,7 +39,7 @@ local function chat(parent, row)
 end
 
 local function draw(ui, model)
-	view.render(ui, "", nil, function(root)
+	view.render(ui, place, nil, function(root)
 		local head = kit.el(root, "head", "button", {
 			class = "head",
 			["aria-expanded"] = if model.folded then "false" else "true",
@@ -75,6 +81,8 @@ local function try(ui, model)
 		error(why)
 	end
 	waits = true
+	ui.remove(place)
+	stage(ui, "again")
 	ui.after(RETRY, function(later)
 		waits = false
 		try(later, latest)
@@ -82,7 +90,10 @@ local function try(ui, model)
 end
 
 return {
-	mount = try,
+	mount = function(ui, model)
+		stage(ui, "first")
+		try(ui, model)
+	end,
 	update = try,
 	event = function(ui, ev)
 		view.event(ui, ev)
