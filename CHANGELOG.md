@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.8 - 2026-12-31
 
 - In the Tern terminal, oh-my-pi's card and the line below the input now look as they do in other terminals: the same frame, pills, gauges,
   sunset and sea on the same grid of letters. Both are written in the font you chose for Tern.
