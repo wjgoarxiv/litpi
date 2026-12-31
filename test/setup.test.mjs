@@ -34,7 +34,7 @@ function box(...programs) {
   }
   const { SystemRoot, ComSpec } = process.env;
   // On Linux an install would fetch the icon font otherwise; icon-font.test.mjs has the font, without a network.
-  const env = { HOME: home, USERPROFILE: home, PATH: bin, STAND_IN_LOG: log, LITPI_HUD_GLYPHS: 'square', ...(SystemRoot && { SystemRoot, ComSpec }) };
+  const env = { HOME: home, USERPROFILE: home, PATH: bin, STAND_IN_LOG: log, LITPI_HUD_GLYPHS: 'square', TERN_EXE: join(bin, 'tern'), ...(SystemRoot && { SystemRoot, ComSpec }) };
   const cli = (...words) => cliWith({}, ...words);
   const cliWith = (more, ...words) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [BIN, ...words], { cwd: top, env: { ...env, ...more }, encoding: 'utf8' });

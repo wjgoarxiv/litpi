@@ -12,7 +12,8 @@ import { extensions } from '../lib/extras.mjs';
 import { savedRound } from '../lib/round.mjs';
 import { opening } from '../lib/mark.mjs';
 import { screens, wrap } from '../lib/screens.mjs';
-import { reasonOf, setup } from '../lib/setup.mjs';
+import { reasonOf } from '../lib/hosts.mjs';
+import { setup } from '../lib/setup.mjs';
 import { readState, settingsDir } from '../lib/state.mjs';
 
 const HOST = fileURLToPath(new URL('./fixtures/stand-in-host.mjs', import.meta.url));
@@ -211,7 +212,7 @@ function box(...programs) {
     else writeFileSync(join(bin, program), `#!/bin/sh\nexec '${process.execPath}' '${HOST}' ${program} "$@"\n`, { mode: 0o755 });
   }
   const { SystemRoot, ComSpec } = process.env;
-  const env = { ...COLOUR, HOME: home, USERPROFILE: home, PATH: bin, STAND_IN_LOG: log, ...(SystemRoot && { SystemRoot, ComSpec }) };
+  const env = { ...COLOUR, HOME: home, USERPROFILE: home, PATH: bin, STAND_IN_LOG: log, TERN_EXE: join(bin, 'tern'), ...(SystemRoot && { SystemRoot, ComSpec }) };
   return { home, env, ran: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []) };
 }
 test('install: four questions, the plan, the work and what came of it', async () => {
@@ -248,6 +249,23 @@ test('install: four questions, the plan, the work and what came of it', async ()
   await again.press(STOP);
   assert.equal(await second, 1);
   assert.match(again.text(), /Stopped\. Nothing was changed\./u);
+});
+test('the list in Tern: a no is the default, a yes is a step of the plan', async () => {
+  for (const [key, plan, row] of [[ENTER, /^(?![\s\S]*tern plugin install)/u, /· list in Tern +not added\. Later: /u], ['y', /○ list in Tern +tern plugin install /u, /✓ list in Tern +added to the sidebar/u]]) {
+    const { home, env } = box('pi', 'tern');
+    const { ui, press, until, text } = desk();
+    const done = setup('install', { 'auto-handoff': '40', style: 'off' }, { home, env, ui });
+    await until(/YOUR TURN 1\/2/u);
+    assert.match(text(), /List the chats in the sidebar of Tern\?/u);
+    await press(key);
+    await until(/YOUR TURN 2\/2/u);
+    await press('n');
+    await until(/Enter runs this/u);
+    assert.match(text(), plan);
+    await press(ENTER);
+    assert.equal(await done, 0, text());
+    assert.match(text(), row);
+  }
 });
 test('the pill is asked about where only the eye can settle it, and Enter without a look is the safe answer', async () => {
   const at = (home) => savedRound(settingsDir(join(home, '.litpi')));

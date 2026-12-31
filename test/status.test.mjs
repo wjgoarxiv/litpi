@@ -9,6 +9,7 @@ import { connectOmp } from '../lib/omp.mjs';
 import { connectPi } from '../lib/pi.mjs';
 import { createWorkflow } from '../lib/workflow.mjs';
 
+delete process.env.TERN_PANE; // in a pane of Tern a session leaves a file in the real home
 function setup() {
   const [cwd, home] = [1, 2].map(() => mkdtempSync(join(tmpdir(), 'litpi-')));
   mkdirSync(join(cwd, 'plans'));

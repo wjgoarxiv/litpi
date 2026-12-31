@@ -120,6 +120,10 @@ In the Tern terminal, oh-my-pi draws the card and the line below the input with 
 Tern. They look as they do in other terminals, also on phones connected to that computer, with nothing more to install.
 pi shows the same card there as in any terminal.
 
+Tern can also list your chats in its sidebar: each pi and oh-my-pi chat of the window, its step or the question it asks, and
+how long it has waited for you. `install` asks whether you want it, and `npx @litfamily/litpi@latest tern install` adds it
+later. [More on the list](./docs/reference.md#the-list-in-terns-sidebar)
+
 <p align="center"><img src="./docs/assets/card-states.webp" width="860" alt="Three cards of the same plan. WORK: row 2 is next and the agent is thinking. YOUR TURN: one step waits, with lit approve x and lit deny. DONE: all 3 rows are done." /></p>
 
 A status line under the input shows the model, the context, git, and the five-hour and weekly limits of a Claude plan.
@@ -179,8 +183,8 @@ npx @litfamily/litpi@latest update      # bring the newest version
 npx @litfamily/litpi@latest uninstall   # take it out of pi and oh-my-pi
 ```
 
-After an update, quit the program and start it again. `uninstall` leaves your plans, `~/.litpi` and the added skills, and
-says so. LitPi has no dependencies, runs no install script and sends nothing anywhere by itself. `install` and `update`
+After an update, quit the program and start it again. `uninstall` takes the list out of Tern too. It leaves your plans,
+`~/.litpi` and the added skills, and says so. LitPi has no dependencies, runs no install script and sends nothing anywhere by itself. `install` and `update`
 fetch the package from npm and, on Linux without an icon font, [one from GitHub](./docs/reference.md#round-ends).
 [What it writes, and where](./docs/reference.md#what-it-writes)
 

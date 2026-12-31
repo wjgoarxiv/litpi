@@ -18,7 +18,7 @@
     "check": "npm test && npm run check:version && npm run scan:legacy-tokens && npm run check:pack",
     "prepublishOnly": "node scripts/check-publish.mjs && npm run check"
   },
-  "files": ["agents", "bin", "extensions", "lib", "skills", "CHANGELOG.md", "README_ko-KR.md", "SECURITY.md", "TRADEMARK.md"],
+  "files": ["agents", "bin", "extensions", "lib", "skills", "tern", "CHANGELOG.md", "README_ko-KR.md", "SECURITY.md", "TRADEMARK.md"],
   "publishConfig": { "access": "public" },
   "repository": { "type": "git", "url": "git+https://github.com/wjgoarxiv/litpi.git" },
   "bugs": { "url": "https://github.com/wjgoarxiv/litpi/issues" },

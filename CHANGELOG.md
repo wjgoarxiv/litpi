@@ -5,6 +5,12 @@
 - A LitPi skill opened by its command, such as `/skill:litpi-plan`, now shows the LIT picture with its name for a few seconds, as a `lit`
   prompt does. In oh-my-pi that counts in the middle of a sentence too. Before, only the card changed. A session you resume does not show the
   picture again.
+- New: a list of your chats in the sidebar of the Tern terminal. It shows every pi and oh-my-pi chat of the window with its step and the
+  plan's count, or the question it asks and how long it has waited. The ones that wait for you stand at the top, a press goes to the chat, and
+  "Next chat that needs me" in Tern's command palette goes from one to the next. Where Tern is found, `install` and `update` ask once, and
+  the usual answer is no. `npx @litfamily/litpi@latest tern install` adds the list later, `tern uninstall` takes it out, and `uninstall` does
+  so too. It is not on phones, and an install in WSL cannot add it to Tern for Windows.
+- Each session in a pane of Tern keeps a small file under `~/.litpi/tern` for that list, readable only by you, and removes it when it ends.
 
 ## 0.1.9 - 2026-12-31
 

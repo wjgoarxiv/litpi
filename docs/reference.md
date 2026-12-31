@@ -160,6 +160,32 @@ branch, the number of changed files and how many commits you are ahead (`↑`) o
 `LITPI_HUD_MOTION=off` keeps the card still, and `NO_COLOR=1` takes the colour away. After an update of LitPi, quit the
 program and start it again; `/reload` keeps the old card.
 
+### The list in Tern's sidebar
+
+In the Tern terminal the sidebar can list every pi and oh-my-pi chat of the window. Each chat has a mark, its name and a second line.
+
+- **The order.** Chats that wait for you stand at the top, the longest wait first. Below them come those that stopped with an error, those that
+  finished, those that work, and those that rest. A chat counts as finished until you have looked at it.
+- **The second line** is the question a chat asks. While it works, it is the step it is in and the plan's count, such as `work, 2/5 done`. Running
+  helpers get a line of their own. A time says how long a chat waits or since when it is finished, and `ctx 85%` that its context is nearly full.
+- **A press** on a chat goes to it. "Next chat that needs me" in Tern's command palette goes from one waiting, stopped or finished chat to the
+  next. A press on the heading folds the list, and it stays folded.
+
+The list shows only while the window has such a chat. A chat without LitPi in it shows only if Tern itself knows it as an agent.
+
+Where Tern is found, `install` and `update` ask once whether to add the list. The usual answer is no, and LitPi keeps it. `--yes` and runs without
+a terminal add nothing. Tern copies the plugin with its own command, and LitPi changes no setting of Tern.
+
+```bash
+npx @litfamily/litpi@latest tern             # is it there?
+npx @litfamily/litpi@latest tern install     # add it
+npx @litfamily/litpi@latest tern uninstall   # take it out
+```
+
+`update` brings the list up to date with LitPi, and `uninstall` takes it out with the last program that had LitPi. A plugin `litpi` in Tern that
+you linked, changed or got from elsewhere stays as it is, and LitPi says so. The list is not on phones that are connected to Tern, and an
+install in WSL cannot add it to Tern for Windows.
+
 ### Round ends
 
 The labels and gauges of the card can have round ends. They are two characters that most fonts lack, and a terminal that has them
@@ -192,6 +218,9 @@ ends you get, why, and what would change it.
 - `~/.litpi`, which holds the state of a running plan, outside your project. In it, `pictures` has the copies for `lit undo`, and
   `put-aside` the files an undo moved away and the added skills you had changed. LitPi never empties `put-aside`; delete what
   you no longer need. `extensions.json` lists the skills LitPi added, or that you did not want them, and `fonts.json` the font files.
+- `~/.litpi/tern`, one small file for each session in a pane of the Tern terminal, also without the list: the pane, the folder's name, the state,
+  the question asked, the plan's count, the helpers and how full the context is. Only you can read it. It goes when the session ends.
+- The plugin `litpi` in Tern's own folder for plugins, if you said yes to [the list](#the-list-in-terns-sidebar).
 - On Linux the icon font and its licence in your font folder, if there was none. See [Round ends](#round-ends).
 - `~/.agents/skills`, one folder for each skill you said yes to.
 - pi and oh-my-pi keep the package itself where they keep every package. The installer calls their own commands for that.

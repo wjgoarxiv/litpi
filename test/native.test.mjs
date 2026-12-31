@@ -216,7 +216,7 @@ test('the gauges are filled cell by cell, and the lower edge says what goes firs
 });
 
 let before;
-beforeEach(() => { before = { ...process.env }; for (const name of ['TERN_TSP', 'PI_TUI_NATIVE', 'TMUX', 'STY', 'ZELLIJ', 'HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_TAB_ID', 'HERDR_WORKSPACE_ID']) delete process.env[name]; process.env.TERM_PROGRAM = 'tern'; });
+beforeEach(() => { before = { ...process.env }; for (const name of ['TERN_PANE', 'TERN_TSP', 'PI_TUI_NATIVE', 'TMUX', 'STY', 'ZELLIJ', 'HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_TAB_ID', 'HERDR_WORKSPACE_ID']) delete process.env[name]; process.env.TERM_PROGRAM = 'tern'; });
 afterEach(() => { process.env = before; });
 /** oh-my-pi with one session; `made` has what each widget was given. */
 function host(id, load) {

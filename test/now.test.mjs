@@ -12,6 +12,7 @@ import { findRoute, listRoutes } from '../lib/routes.mjs';
 import { createWorkflow } from '../lib/workflow.mjs';
 
 const PHRASES = JSON.parse(readFileSync(new URL('fixtures/now-phrases.json', import.meta.url), 'utf8'));
+delete process.env.TERN_PANE; // in a pane of Tern a session leaves a file in the real home
 const [PAGE, DETAIL] = ['SKILL.md', 'references/detail.md'].map((name) => fileURLToPath(new URL(`../skills/litpi-now/${name}`, import.meta.url)));
 const WORDS = ['lit now', 'lit 지금', 'lit 현황', 'lit adhd', 'lit 어디까지', 'lit rewind', '현재 상황은?'];
 const PLAN = '- [x] 1. First\n- [ ] 2. Second\n- [ ] 3. Third\n';

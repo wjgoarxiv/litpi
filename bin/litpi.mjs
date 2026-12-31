@@ -10,6 +10,7 @@ import { RUN } from '../lib/hosts.mjs';
 import { listRoutes } from '../lib/routes.mjs';
 import { screens } from '../lib/screens.mjs';
 import { roundLine, roundNow, setup } from '../lib/setup.mjs';
+import { ternCommand } from '../lib/tern.mjs';
 
 const HELP = `usage: ${RUN} <command>
 
@@ -21,6 +22,7 @@ const HELP = `usage: ${RUN} <command>
   uninstall   take LitPi out                      [--pi] [--omp] [--dry-run]
   doctor      what LitPi needs, and what is there [--json]
   list        every lit word
+  tern install | uninstall | status   the list of chats in the sidebar of the Tern terminal
   ${USAGE}
   --version
 
@@ -47,6 +49,7 @@ const COMMANDS = {
     return lines.some(([state]) => state === 'fail') ? 1 : 0;
   }],
   list: [[], () => console.log(listRoutes())],
+  tern: [[], (flags, words) => ternCommand(words)],
   extensions: [['all', 'yes', 'dry-run', 'from'], (flags, words) => extensions(words, flags, shown())],
 };
 
@@ -58,7 +61,7 @@ try {
   else {
     const [flags, go] = COMMANDS[word];
     const options = Object.fromEntries(flags.map((flag) => [flag, { type: ['from', ...VALUES].includes(flag) ? 'string' : 'boolean' }]));
-    const { values, positionals } = parseArgs({ args: more, options, allowPositionals: word === 'extensions' });
+    const { values, positionals } = parseArgs({ args: more, options, allowPositionals: ['extensions', 'tern'].includes(word) });
     process.exitCode = (await go(values, positionals)) ?? 0;
   }
 } catch (error) {

@@ -1,5 +1,5 @@
-// Stands in for pi and omp in the installer's tests: writes its words to a log and keeps its package list as they do.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// Stands in for pi, omp and tern in the installer's tests: writes its words to a log and keeps its package list as they do.
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const [program, ...words] = process.argv.slice(2);
@@ -10,6 +10,21 @@ if (/models/u.test(words[0])) { // it only tells, so the log of what changed som
   const models = (process.env[`STAND_IN_MODELS_${program.toUpperCase()}`] ?? '').split(' ').filter(Boolean);
   if (program === 'omp') console.log(JSON.stringify({ models: models.map((selector) => ({ kind: 'chat', selector })) }));
   else console.log(models.length === 0 ? 'No models available' : ['provider  model  context', ...models.map((one) => `${one.replace('/', '  ')}  200K`)].join('\n'));
+  process.exit();
+}
+if (program === 'tern') { // it copies a plugin as Tern does, and writes to the log only what changes something
+  const plugins = join(home, 'tern-settings/plugins');
+  if (words[1] === 'dir') console.log(JSON.stringify({ dir: plugins }));
+  else {
+    appendFileSync(log, `tern plugin ${words[1]}${words.includes('--force') ? ' --force' : ''}\n`);
+    if (fails === 'tern') throw new Error('stand-in: the disk is full');
+    if (existsSync(join(plugins, 'litpi.path'))) throw new Error('litpi is linked');
+    const at = join(plugins, 'litpi');
+    if (words[1] === 'install' && existsSync(at) && !words.includes('--force')) throw new Error('litpi is already installed');
+    if (words[1] === 'remove' && !existsSync(at)) throw new Error('no plugin litpi');
+    rmSync(at, { recursive: true, force: true });
+    if (words[1] === 'install') cpSync(words[2], at, { recursive: true });
+  }
   process.exit();
 }
 appendFileSync(log, `${[program, ...words].join(' ')}\n`);

@@ -10,7 +10,7 @@ const run = (program, ...words) => {
   if (status !== 0) throw new Error(`${program}: ${stderr || error?.message}`);
   return stdout;
 };
-const FOLDERS = ['agents', 'bin', 'extensions', 'lib', 'skills'];
+const FOLDERS = ['agents', 'bin', 'extensions', 'lib', 'skills', 'tern'];
 const PAGES = ['CHANGELOG.md', 'LICENSE', 'README.md', 'README_ko-KR.md', 'SECURITY.md', 'TRADEMARK.md', 'package.json'];
 const LIMIT = 400 * 1024;
 

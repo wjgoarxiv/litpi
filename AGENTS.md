@@ -9,6 +9,7 @@ LitPi is an add-on for two agent programs, pi and oh-my-pi. This page is for the
 | `extensions/litpi.ts` | The one file both programs load. It picks the adapter. |
 | `lib/pi.mjs`, `lib/omp.mjs` | The adapters. They turn the events of a program into calls of the core. `lib/shared.mjs` has what is the same in both. |
 | `lib/native.mjs`, `lib/omp-nodes.mjs` | The card in the Tern terminal, made of oh-my-pi's own nodes. The facts and their words stay in `lib/card.mjs`. Only `omp-nodes.mjs` imports from oh-my-pi, and nothing else may load it at the start |
+| `tern/`, `lib/pane.mjs`, `lib/tern.mjs` | The list of chats in Tern's sidebar: Tern's plugin that draws it, the file each session writes for it, and what puts it in and takes it out. `test/tern.test.mjs` plays it in the real Tern; `LITPI_TERN_SHOTS=<folder>` keeps the pictures |
 | `lib/core.mjs` | The list of events and their answers. It knows no program. |
 | `lib/workflow.mjs` | `lit` words, a running plan, the steps that wait, the end of a run |
 | `lib/guard.mjs` | Whether a call passes, waits or is refused. `shell.mjs`, `parse.mjs`, `started.mjs` and `recipes.mjs` read commands and scripts for it. |

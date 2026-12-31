@@ -119,6 +119,10 @@ Tern 터미널에서 oh-my-pi를 쓰면 카드와 입력 칸 아래 줄을 Tern�
 모양은 다른 터미널에서와 같습니다. 그 컴퓨터에 연결한 휴대전화에서도 그렇게 보이고,
 따로 설치할 것은 없습니다. pi의 카드는 Tern에서도 다른 터미널과 똑같이 나옵니다.
 
+Tern의 사이드바에는 대화 목록도 띄울 수 있습니다. 그 창에 있는 pi와 oh-my-pi 대화마다 지금 단계나 나에게 묻는 질문, 기다린 시간이
+나옵니다. `install`이 넣을지 묻고, 나중에 넣으려면 `npx @litfamily/litpi@latest tern install`을 치면 됩니다.
+[목록 자세히](./docs/reference_ko-KR.md#tern-사이드바의-목록)
+
 <p align="center"><img src="./docs/assets/card-states.webp" width="860" alt="같은 계획의 카드 세 장. WORK는 다음이 2번 줄이고 에이전트가 생각하는 중입니다. YOUR TURN은 한 단계가 lit approve x나 lit deny를 기다립니다. DONE은 세 줄이 모두 끝났습니다." /></p>
 
 입력 칸 아래 상태 줄에는 모델, 컨텍스트, git, 그리고 Claude 구독의 5시간 한도와 1주 한도가 나옵니다.
@@ -177,8 +181,8 @@ npx @litfamily/litpi@latest update      # 새 버전으로 바꾸기
 npx @litfamily/litpi@latest uninstall   # pi와 oh-my-pi에서 빼기
 ```
 
-업데이트한 뒤에는 프로그램을 끝내고 다시 켜세요. `uninstall`을 해도 계획서, `~/.litpi`, 추가한 스킬은 남고, 무엇이 남았는지 알려
-줍니다. 딸려 오는 패키지와 설치 스크립트가 없고, LitPi가 스스로 어딘가로 보내는 것도 없습니다. `install`과 `update`는
+업데이트한 뒤에는 프로그램을 끝내고 다시 켜세요. `uninstall`은 Tern에 넣은 목록도 뺍니다. 계획서, `~/.litpi`, 추가한 스킬은 남고, 무엇이
+남았는지 알려 줍니다. 딸려 오는 패키지와 설치 스크립트가 없고, LitPi가 스스로 어딘가로 보내는 것도 없습니다. `install`과 `update`는
 패키지를 npm에서 받고, 아이콘 글꼴이 없는 리눅스에서는 [글꼴 하나를 GitHub에서](./docs/reference_ko-KR.md#둥근-끝) 받습니다.
 [무엇을 어디에 쓰는지](./docs/reference_ko-KR.md#litpi가-쓰는-곳)
 
