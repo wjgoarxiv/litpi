@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A LitPi skill opened by its command, such as `/skill:litpi-plan`, now shows the LIT picture with its name for a few seconds, as a `lit`
+  prompt does. In oh-my-pi that counts in the middle of a sentence too. Before, only the card changed. A session you resume does not show the
+  picture again.
+
 ## 0.1.9 - 2026-12-31
 
 - In the Tern terminal, oh-my-pi's line below the input takes one row whenever the chat has room for it. A row longer than the input grows to

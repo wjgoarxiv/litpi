@@ -126,7 +126,8 @@ you; code, files and commit messages stay as they are. Helpers and runs without 
 ## The card and the status line
 
 When a session opens, the LIT picture stands above the card until your first prompt. It comes back for a few seconds when a `lit` prompt
-starts a skill, with the name of that skill. It is only drawn: the model never reads it. A window under 24 columns or 28 rows has none.
+or a command such as `/skill:litpi-plan` starts a skill, with the name of that skill. `lit now` and its command leave it out. It is only drawn:
+the model never reads it. A window under 24 columns or 28 rows has none.
 
 The card above the input shows where the work stands:
 

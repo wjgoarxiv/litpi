@@ -116,6 +116,27 @@ test('a skill of LitPi opened by its command is the work on the card, and anothe
   assert.deepEqual([live.route.skill, live.skills], ['litpi-plan', [{ id: 'pdf-tools', now: true }, { id: 'plan', now: true }]]);
 });
 
+test('a skill of LitPi opened by its command brings the picture, and a session that goes on does not show it again', () => {
+  const typed = (name) => ({ role: 'user', content: `<skill name="${name}" location="/x/skills/${name}/SKILL.md">\nBody\n</skill>\n\na page` });
+  const own = (name) => ({ role: 'custom', customType: 'skill-prompt', content: 'Body', details: { name } });
+  const after = (prompt, message) => {
+    const live = createLive(() => 7);
+    live.prompt(prompt);
+    live.message(message);
+    return live.lit;
+  };
+  const plan = { name: 'lit-plan', at: 7 };
+  assert.deepEqual(after('/skill:litpi-plan a page', typed('litpi-plan')), plan);
+  assert.deepEqual(after('a page with /skill:litpi-plan please', own('litpi-plan')), plan);
+  assert.deepEqual(after('lit plan a page', { role: 'user', content: 'lit plan a page' }), plan);
+  for (const name of ['pdf-tools', 'litpi-now']) for (const message of [typed(name), own(name)]) assert.equal(after(`/skill:${name}`, message), null, name);
+  const quoted = 'what does `/skill:litpi-plan` do?';
+  assert.equal(after(quoted, { role: 'user', content: quoted }), null);
+  const live = createLive();
+  live.recall([typed('litpi-plan').content], 'Done.');
+  assert.deepEqual([live.route.skill, live.lit], ['litpi-plan', null]);
+});
+
 test('helpers are named at once and followed by what the tool reports', () => {
   const live = createLive();
   live.start({ toolCallId: 'h', toolName: 'task', args: { tasks: [{ name: 'code' }, {}] } });
