@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- In the Tern terminal, oh-my-pi's line below the input takes one row whenever the chat has room for it. A row longer than the input grows to
+  both sides, with the input in its middle. Before, it took two rows even in a wide window.
+- In Tern's Console chat style the card and that line are now as wide as the input, not as the whole window, and the line no longer runs into
+  the bar under the input.
+- Other terminals show what they did.
+
 ## 0.1.8 - 2026-12-31
 
 - In the Tern terminal, oh-my-pi's card and the line below the input now look as they do in other terminals: the same frame, pills, gauges,

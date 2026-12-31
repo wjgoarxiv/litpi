@@ -114,6 +114,19 @@ test('the line below the input: a limit nobody told has no gauge, and a low wind
   assert.doesNotMatch(wordsOf(row({}, 20)), /lit start work/u);
 });
 
+test('the line below the input knows how many cells its facts take, and grows from its middle where the pane has that room', () => {
+  for (const change of [{}, { percent: null, limits: null, model: null, handoff: null, branch: null }, { model: 'a-model-with-a-very-long-name-that-is-cut', branch: '기능/가입-화면', percent: 100 }]) {
+    const row = grown([view(change).row(TALL)]);
+    const wide = { bar: 3, 'lg-line': 5, 'lg-limit': 4 };
+    const count = ({ props, children }) => props.aria ? cells(props.aria) + 2 : (wide[props.role?.slice(6)] ?? wide[props.class] ?? cells((props.spans ?? []).map(({ t }) => t).join(''))) + children.reduce((sum, one) => sum + count(one), 0);
+    const [size] = roleOf(row, 'size');
+    const [tens, ones] = /^t(\d+) u(\d)$/u.exec(size?.props.class)?.slice(1).map(Number) ?? [];
+    assert.equal(tens * 10 + ones, count(roleOf(row, 'hud')[0]));
+    for (const [letter, n] of [['t', tens], ['u', ones]]) assert.ok(DRESS.includes(`:has(.${letter}${n}) { --${letter}: ${n}; }`), size.props.class);
+  }
+  assert.match(DRESS, /align-self: center; width: [^;]+; min-width: min\(calc\(var\(--row\) \+ 1px\), calc\(\([^;]+ - 32px - max\(0px, var\(--cn-gut, 12px\) - 12px\) - var\(--row\)\) \* 999\)\);/u); // 16 px on both sides
+});
+
 test('at rest the hint loses its last words in a narrow chat, not half a letter', () => {
   const card = grown([view({ ...REST, skills: [], route: null, word: null }).card(TALL)]);
   assert.match(wordsOf(card).replaceAll(/\s+/gu, ' '), /no skill yet · type lit <task> to start one/u);
@@ -163,7 +176,7 @@ test('every letter stands on a cell of 7.8 px, one of Korean on two, whatever th
 
 test('rows are 16.5 px high and touch, and a low chat keeps one of them on each side', () => {
   assert.match(ruleOf(' .sf-card-body > *'), /min-height: 16\.5px; margin: 0;/u);
-  assert.match(DRESS, /\[data-role="litpi\.row"\]:has\([^{]+\{ height: 16\.5px; overflow: hidden; \}/u);
+  assert.match(DRESS, /\[data-role="litpi\.row"\]:has\([^{]+\{ height: 16\.5px; overflow-y: clip; \}/u); // to the side the last letters may stand beyond the box
   assert.doesNotMatch(DRESS, /\b(?:18|20)px/u);
 });
 
