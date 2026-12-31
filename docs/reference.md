@@ -157,6 +157,11 @@ branch, the number of changed files and how many commits you are ahead (`↑`) o
 `lit handoff auto on 40` lets the agent write `HANDOFF.md` by itself once 40% of the context is used, so nothing is lost when you type
 `/compact`. The line then shows `handoff@40%`. It is off until you ask for it, counts for every project, and `lit handoff auto off` stops it.
 
+While the agent works and no tool runs, the card says a fire word such as `igniting`, another one for each run. pi and oh-my-pi show the same
+word in their own working text, until a tool says there what it does. `lit spinner off` turns this off in every project from the next turn on:
+the program says its own word again, and the card says `thinking`. `lit spinner on` brings the words back, and `lit spinner` says what is set.
+If another extension sets the working text too, the last one wins.
+
 `LITPI_HUD_MOTION=off` keeps the card still, and `NO_COLOR=1` takes the colour away. After an update of LitPi, quit the
 program and start it again; `/reload` keeps the old card.
 

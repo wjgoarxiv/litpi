@@ -550,6 +550,18 @@ test('`lit style` tells, changes and takes away how answers are worded, in every
   assert.equal(kept(), null);
   assert.equal(await one.type('lit style the buttons like the old ones'), null); // a task
 });
+test('`lit spinner` tells and switches the fire words, in every project', async () => {
+  const { open, said, home } = setup();
+  const one = open('s1');
+  const kept = () => readState(settingsDir(home)).spinner;
+  assert.deepEqual(await one.type('lit spinner'), { handled: true });
+  assert.match(said.at(-1), /fire word.*"lit spinner off"/u);
+  await one.type('LIT spinner OFF');
+  assert.deepEqual([/own word.*"lit spinner on"/u.test(said.at(-1)), kept()], [true, false]);
+  await one.type('lit spinner on');
+  assert.deepEqual([/fire word/u.test(said.at(-1)), kept()], [true, true]);
+  assert.equal(await one.type('lit spinner is broken on the login page'), null); // a task
+});
 test('after the conversation was shortened the agent is sent to the note it wrote', async () => {
   const { cwd, home } = setup();
   const parts = createWorkflow({ home });

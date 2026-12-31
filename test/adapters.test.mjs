@@ -164,6 +164,44 @@ test('the chosen style joins the system prompt in the form each program has, and
   assert.deepEqual([parts.slice(0, 2), parts.length], [['a', 'b'], 3]);
   assert.equal(await host(connectOmp, plain, { hasUI: false })('before_agent_start', { prompt: 'x', systemPrompt: ['a'] }), undefined);
 });
+test('a fire word stands in the working text of both programs, one for each run, until it is switched off', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'litpi-words-'));
+  const before = process.env.LITPI_HOME;
+  process.env.LITPI_HOME = home;
+  t.after(() => {
+    if (before === undefined) delete process.env.LITPI_HOME;
+    else process.env.LITPI_HOME = before;
+    rmSync(home, { recursive: true, force: true });
+  });
+  const spinner = (on) => updateState(settingsDir(home), (state) => ({ ...state, spinner: on }));
+  for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
+    await spinner(true);
+    const said = [];
+    const screen = (id, setWorkingMessage = (...words) => { said.push(words); }) => ({ ui: { setWorkingMessage }, sessionManager: { getSessionId: () => `${name}-${id}`, getBranch: () => [] } });
+    const fire = host(connect, {}, screen('words'));
+    await fire('session_start');
+    assert.deepEqual(said, [], name);
+    await fire('turn_start');
+    assert.match(said[0][0], /^🔥 [A-Z][a-z]{3,7}…$/u);
+    const call = { toolCallId: '1', toolName: 'bash', args: { command: 'ls' } };
+    for (const event of ['tool_execution_start', 'tool_execution_end', 'turn_end']) await fire(event, call);
+    assert.equal(said.length, 1, 'what a tool says about itself stays');
+    await fire('turn_start');
+    assert.deepEqual(said[1], said[0], 'the same word in the next turn of a run');
+    await fire('agent_end', { messages: [] });
+    await fire('turn_start');
+    assert.notDeepEqual(said[2], said[0], 'another word for the next run');
+    await spinner(false);
+    await fire('turn_start');
+    await fire('turn_start');
+    assert.deepEqual(said.slice(3), [[]], 'the program has its own word back, told once');
+    await spinner(true);
+    await host(connect, {}, { ...screen('script'), hasUI: false })('turn_start');
+    assert.equal(said.length, 4);
+    await host(connect, {}, screen('broken', () => { throw new Error('no such row'); }))('turn_start');
+    await host(connect, {}, { ...screen('old'), ui: {} })('turn_start');
+  }
+});
 test('oh-my-pi: the review helper gets the chosen model, any other agent its own', async (t) => {
   const home = mkdtempSync(join(tmpdir(), 'litpi-model-'));
   const before = process.env.LITPI_HOME;

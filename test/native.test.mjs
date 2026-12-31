@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { cells, DOME, drawCard, drawRow } from '../lib/card.mjs';
 import { createCore } from '../lib/core.mjs';
@@ -216,7 +219,7 @@ test('the gauges are filled cell by cell, and the lower edge says what goes firs
 });
 
 let before;
-beforeEach(() => { before = { ...process.env }; for (const name of ['TERN_PANE', 'TERN_TSP', 'PI_TUI_NATIVE', 'TMUX', 'STY', 'ZELLIJ', 'HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_TAB_ID', 'HERDR_WORKSPACE_ID']) delete process.env[name]; process.env.TERM_PROGRAM = 'tern'; });
+beforeEach(() => { before = { ...process.env }; for (const name of ['TERN_PANE', 'TERN_TSP', 'PI_TUI_NATIVE', 'TMUX', 'STY', 'ZELLIJ', 'HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_TAB_ID', 'HERDR_WORKSPACE_ID']) delete process.env[name]; Object.assign(process.env, { TERM_PROGRAM: 'tern', LITPI_HOME: mkdtempSync(join(tmpdir(), 'litpi-native-')) }); });
 afterEach(() => { process.env = before; });
 /** oh-my-pi with one session; `made` has what each widget was given. */
 function host(id, load) {
@@ -233,6 +236,13 @@ test('the style sheet names only parts the card has, and a card whose sheet cann
   const { made, fire } = host('undressed', async () => ({ ...kit, dress: () => { throw new Error('no sheets here'); } }));
   await fire('session_start');
   assert.match(wordsOf(grown(made.litpi.at(-1))), /READY/u);
+});
+
+test('while no tool runs the card says the fire word of the run, and a tool its own name', () => {
+  const words = (change) => wordsOf(grown([view(change).card(TALL)]));
+  assert.match(words({ tool: null, verb: 'igniting' }), /igniting/u);
+  assert.doesNotMatch(words({ verb: 'igniting' }), /igniting/u);
+  assert.match(words({ tool: null }), /thinking/u);
 });
 
 test('in Tern the card is made of nodes that follow the session, with one timer a minute for the time of a limit', async () => {

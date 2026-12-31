@@ -7,9 +7,11 @@ import { cells, drawCard, drawRow, looksOf, moves, shortModel } from '../lib/car
 import { createCore } from '../lib/core.mjs';
 import { connectOmp } from '../lib/omp.mjs';
 import { connectPi } from '../lib/pi.mjs';
+import { FIRE } from '../lib/words.mjs';
 import { createWorkflow } from '../lib/workflow.mjs';
 
 delete process.env.TERN_PANE; // in a pane of Tern a session leaves a file in the real home
+process.env.LITPI_HOME = mkdtempSync(join(tmpdir(), 'litpi-status-')); // and the user's own choices are there
 function setup() {
   const [cwd, home] = [1, 2].map(() => mkdtempSync(join(tmpdir(), 'litpi-')));
   mkdirSync(join(cwd, 'plans'));
@@ -111,6 +113,16 @@ test('every line of the card is as wide as the window or 120 cells, and one line
   assert.equal(drawCard(FACTS, 120, { ...PLAIN, rows: 15 }).length, 1);
 });
 
+test('a fire word fits where "thinking" stood, and without one that word stands there', () => {
+  assert.deepEqual(FIRE.filter((word) => !/^[a-z]{4,8}$/u.test(word)), []);
+  assert.equal(new Set(FIRE).size, FIRE.length);
+  const facts = { run: null, working: true, now: 60000, since: 48000 };
+  for (const width of [40, 110]) {
+    const [plain, fiery] = [null, 'igniting'].map((verb) => drawCard({ ...facts, verb }, width, PLAIN).join('\n'));
+    assert.match(plain, /thinking/u);
+    assert.equal(fiery, plain.replace('thinking', 'igniting'));
+  }
+});
 test('the terminal decides about colour and round ends', () => {
   assert.deepEqual(looksOf({ TERM: 'xterm-256color' }, { iconFont: false }), { depth: 256, round: false, motion: true });
   assert.deepEqual(looksOf({ COLORTERM: 'truecolor', TERM_PROGRAM: 'ghostty' }), { depth: 24, round: true, motion: true });
@@ -164,9 +176,10 @@ for (const [name, connect] of [['pi', connectPi], ['oh-my-pi', connectOmp]]) {
     assert.ok(asked >= 8);
     assert.match(cards.session_start, /READY/u);
     assert.match(row.render(110).join('\n').replace(/\u001b\[[\d;]*m/gu, ''), /^. ?🔥LIT v[\d.]+.? │ ctx .*7%\/200k\n└─ lit debug x$/u);
-    assert.match(cards.turn_start, /lit debug ─+ PIN ●[\s\S]*thinking · 0:00[\s\S]*debug[\s\S]*7%/u);
+    const [, word] = /lit debug ─+ PIN ●[\s\S]* ([a-z]+) · 0:00[\s\S]*debug[\s\S]*7%/u.exec(cards.turn_start);
+    assert.ok(FIRE.includes(word), word);
     assert.match(cards.tool_execution_start, /bash · 0:00/u);
-    assert.match(cards.tool_execution_end, /thinking/u);
+    assert.match(cards.tool_execution_end, new RegExp(` ${word} · 0:00`, 'u'));
     assert.match(cards.agent_end, /READY/u);
     view.dispose();
     const before = asked;

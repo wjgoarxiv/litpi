@@ -11,6 +11,8 @@
   the usual answer is no. `npx @litfamily/litpi@latest tern install` adds the list later, `tern uninstall` takes it out, and `uninstall` does
   so too. It is not on phones, and an install in WSL cannot add it to Tern for Windows.
 - Each session in a pane of Tern keeps a small file under `~/.litpi/tern` for that list, readable only by you, and removes it when it ends.
+- While the agent works and no tool runs, a fire word such as `igniting` stands on the card, and in the working text of pi and oh-my-pi. Each
+  run has another one, and what a tool says about itself stays. `lit spinner off` gives the program its own word back.
 
 ## 0.1.9 - 2026-12-31
 
