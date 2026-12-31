@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lutimesSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { createCore } from '../lib/core.mjs';
 import { createLive } from '../lib/live.mjs';
+import { between } from '../lib/native.mjs';
 import { connectOmp } from '../lib/omp.mjs';
 import { connectPi } from '../lib/pi.mjs';
+import { settingsDir, updateState } from '../lib/state.mjs';
 
 // The file each session keeps for the list in Tern's sidebar.
 let home;
@@ -14,6 +16,7 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'litpi-pane-'));
   process.env.LITPI_HOME = home;
   process.env.TERN_PANE = '7';
+  for (const name of Object.keys(process.env)) if (between({ [name]: '1' })) delete process.env[name]; // the tests may run in tmux
 });
 const folder = () => join(home, 'tern');
 const file = () => join(folder(), '7.json');
@@ -150,6 +153,58 @@ test('without a plain number of a pane nothing is written', async () => {
     for (const event of ['session_start', 'turn_start', 'session_shutdown']) await fire(event);
     assert.deepEqual(readdirSync(home), [], String(pane));
   }
+});
+
+test('where another program stands between Tern and the chat nothing is written', async () => {
+  for (const [name, value] of [['TMUX', '/tmp/x,1,0'], ['STY', '1.x'], ['ZELLIJ', '0'], ['HERDR_ENV', '1']]) {
+    process.env[name] = value;
+    const { fire } = chat();
+    for (const event of ['session_start', 'turn_start', 'session_shutdown']) await fire(event);
+    delete process.env[name];
+    assert.deepEqual(readdirSync(home), [], name);
+  }
+});
+
+test('after a no to the list nothing is written, and after a later yes it is', async () => {
+  await updateState(settingsDir(home), () => ({ tern: { no: true } }));
+  const { fire } = chat();
+  await fire('session_start');
+  assert.ok(!existsSync(folder()));
+  await updateState(settingsDir(home), () => ({ tern: { hash: 'x' } }));
+  await fire('turn_start');
+  assert.equal(read().state, 'working');
+});
+
+test('a chat that starts takes away what a crash left for more than a day, and only files of LitPi', async () => {
+  const put = (name, hours) => {
+    writeFileSync(join(folder(), name), '{}');
+    utimesSync(join(folder(), name), new Date(), Date.now() / 1000 - hours * 3600);
+  };
+  mkdirSync(folder());
+  for (const name of ['3.json', '3.json.55.tmp', 'notes.json', '3.json.bak', '3.json.x.tmp', '1234567890.json']) put(name, 25);
+  for (const name of ['4.json', '4.json.55.tmp']) put(name, 23);
+  mkdirSync(join(folder(), '5.json'));
+  utimesSync(join(folder(), '5.json'), 1, 1);
+  writeFileSync(join(home, 'mine'), '');
+  if (process.platform !== 'win32') {
+    symlinkSync(join(home, 'mine'), join(folder(), '6.json'));
+    lutimesSync(join(folder(), '6.json'), 1, 1);
+  }
+  delete process.env.TERN_PANE; // in any terminal
+  await chat().fire('session_start');
+  const stays = ['1234567890.json', '3.json.bak', '3.json.x.tmp', '4.json', '4.json.55.tmp', '5.json', ...(process.platform === 'win32' ? [] : ['6.json']), 'notes.json'];
+  assert.deepEqual(readdirSync(folder()).sort(), stays);
+  assert.ok(existsSync(join(home, 'mine')));
+});
+
+test('a folder that is a link is left alone', { skip: process.platform === 'win32' }, async () => {
+  const other = join(home, 'other');
+  mkdirSync(other);
+  writeFileSync(join(other, '3.json'), '{}');
+  utimesSync(join(other, '3.json'), 1, 1);
+  symlinkSync(other, folder());
+  await chat().fire('session_start');
+  assert.deepEqual(readdirSync(other), ['3.json']);
 });
 
 test('of two chats in one pane the newer one counts, and the end of the older one leaves its file', async () => {

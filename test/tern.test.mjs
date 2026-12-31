@@ -15,9 +15,9 @@ const PLUGIN = fileURLToPath(new URL('../tern', import.meta.url));
 const CHAT = fileURLToPath(new URL('./fixtures/tern-chat.mjs', import.meta.url));
 
 /** Plays a scene, once light and once dark. CHAT(name, pane) in it types what starts one of `chats`; Tern numbers the panes 2, 4, 6... */
-function play(name, scene, chats, { before, edit } = {}) {
+function play(name, scene, chats, { before, edit, homes } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'litpi-tern-')));
-  const [home, out] = [join(root, 'litpi'), process.env.LITPI_TERN_SHOTS ?? join(root, 'out')];
+  const [home, out] = [join(root, homes ? '.litpi' : 'litpi'), process.env.LITPI_TERN_SHOTS ?? join(root, 'out')];
   mkdirSync(join(home, 'tern'), { recursive: true });
   before?.(home);
   const plugin = join(root, 'plugin');
@@ -31,7 +31,7 @@ function play(name, scene, chats, { before, edit } = {}) {
   const file = join(root, `${name}.txt`);
   writeFileSync(file, `size 1100 700\nready\ntabs vertical\n${scene.replaceAll('ROOT', root)}`);
   const { TERN_PANE, TERN_PANE_SOCKET, TERN_WINDOW_KEY, ...env } = process.env;
-  const { status, stdout, stderr } = spawnSync(TERN, ['plugin', 'test', plugin, file, '--out', out], { cwd: root, encoding: 'utf8', env: { ...env, HOME: root, LITPI_HOME: home, TERN_CONFIG_DIR: join(root, 'c'), TERN_DAEMON_SOCKET: join(root, 'd.sock') } });
+  const { status, stdout, stderr } = spawnSync(TERN, ['plugin', 'test', plugin, file, '--out', out], { cwd: root, encoding: 'utf8', env: { ...env, HOME: root, LITPI_HOME: home, ...homes?.(root), TERN_CONFIG_DIR: join(root, 'c'), TERN_DAEMON_SOCKET: join(root, 'd.sock') } });
   const files = readdirSync(join(home, 'tern'));
   assert.equal(status, 0, `${stdout}${stderr}\nfiles: ${files.join(' ')}\n${root}`);
   assert.doesNotMatch(stdout + stderr, /style sheet has errors|plugin handler failed/u);
@@ -180,19 +180,74 @@ expect-node ".chats > .chat.working:only-child"
   assert.deepEqual(files, ['2.json']);
 });
 
+/** Changes a text in a file of the plugin; one that is not there yet is left out when `must` is false. */
+function change(plugin, name, from, to, must = true) {
+  const text = readFileSync(join(plugin, name), 'utf8');
+  assert.ok(!must || text.includes(from), from);
+  writeFileSync(join(plugin, name), text.replaceAll(from, to));
+}
+/** A list that cannot draw a single chat, tried again after 15 seconds. */
+function failing(plugin) {
+  change(plugin, 'list.luau', 'RETRY = 60 * 1000', 'RETRY = 15000');
+  change(plugin, 'list.luau', 'chat(list, row)\n', 'chat(list, row)\n\t\t\t\tif #model.rows == 1 then error("no drawing") end\n');
+}
+
 test('a drawing that failed is tried once more after a while', { skip }, () => {
   play('retry', `CHAT(works, 2)
 wait 2500
 ${TAB}CHAT(asks, 4)
 wait 18000
 expect-node ".chat.waiting + .chat.working"
-`, { works, asks }, { edit(plugin) {
-    const change = (name, from, to) => {
-      const text = readFileSync(join(plugin, name), 'utf8');
-      assert.ok(text.includes(from));
-      writeFileSync(join(plugin, name), text.replace(from, to));
-    };
-    change('list.luau', 'RETRY = 60 * 1000', 'RETRY = 15000');
-    change('list.luau', 'chat(list, row)\n', 'chat(list, row)\n\t\t\t\tif #model.rows == 1 then error("no drawing") end\n');
+`, { works, asks }, { edit: failing });
+});
+
+test('a drawing that failed is forgotten after a quiet time, so the next one is tried again too', { skip }, () => {
+  play('forget', `CHAT(works, 2)
+wait 2500
+${TAB}CHAT(asks, 4)
+wait 18000
+expect-node ".chat.waiting + .chat.working"
+wait 60000
+key Enter
+ready
+wait 2500
+${TAB}CHAT(rests, 6)
+wait 18000
+expect-node ".chat.working + .chat.resting"
+`, { works, asks, rests }, { edit(plugin) {
+    failing(plugin);
+    change(plugin, 'list.luau', 'QUIET = 10 * 60 * 1000', 'QUIET = 40000');
   } });
+});
+
+test('where the store of Tern cannot be read, the list stands all the same, and marks and folding work until a reload', { skip }, () => {
+  play('store', `CHAT(ready, 2)
+${TAB}CHAT(asks, 4)
+wait 2500
+expect-node ".chat.waiting + .chat.finished"
+click ".chat.finished"
+wait 2500
+expect-node ".chat.waiting + .chat.resting"
+click ".head"
+wait 1500
+expect-node ".head[aria-expanded=false]:last-child"
+click ".head"
+wait 1500
+expect-node ".head[aria-expanded=true] + .chats .chat"
+`, { ready, asks }, { edit: (plugin) => change(plugin, 'window.luau', 'local tern = require("tern")\n', 'local tern = require("tern")\ntern.fs.write(tern.plugin.data .. "/kv.json", "{ half")\n') });
+});
+
+test('the list reads the folder that the chats write to: under HOME, and on Windows under USERPROFILE', { skip }, () => {
+  for (const [system, homes] of [
+    ['posix', (root) => ({ LITPI_HOME: undefined, USERPROFILE: join(root, 'c') })],
+    ['windows', (root) => ({ LITPI_HOME: undefined, HOME: join(root, 'c'), USERPROFILE: root })],
+    ['empty', () => ({ LITPI_HOME: '' })],
+  ]) {
+    play(`home-${system}`, `CHAT(asks, 2)
+wait 2500
+expect-node ".chat.waiting"
+`, { asks }, { homes, edit(plugin) {
+      if (system === 'windows') change(plugin, 'window.luau', 'tern.runtime.os', '"windows"', false);
+    } });
+  }
 });

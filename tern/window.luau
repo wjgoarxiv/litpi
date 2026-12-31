@@ -13,8 +13,14 @@ local ORDER = { waiting = 1, failed = 2, finished = 3, working = 4, resting = 5 
 local WORDS = { waiting = "waits for you", failed = "stopped with an error", finished = "finished", working = "works", resting = "rests" }
 local BY_TERN = { working = "working", waiting_input = "waiting", idle = "idle" }
 
-local home = tern.getenv("LITPI_HOME") or (tern.getenv("HOME") or tern.getenv("USERPROFILE") or "") .. "/.litpi"
-local folder = home .. "/tern"
+local function text(value): string?
+	return if type(value) == "string" and value ~= "" then value else nil
+end
+
+-- The same folder as `HOME` in lib/state.mjs.
+local user = tern.getenv(if tern.runtime.os == "windows" then "USERPROFILE" else "HOME") or ""
+local folder = (text(tern.getenv("LITPI_HOME")) or user .. "/.litpi") .. "/tern"
+local kept: { [string]: any } = {} -- what Tern's store did not take
 local shown: string? = nil -- the rows on the screen, as text
 local failures = 0
 local off = false -- the user closed the list, or it cannot be drawn
@@ -23,10 +29,6 @@ local cleaned = 0
 
 local function now(): number
 	return os.time() * 1000
-end
-
-local function text(value): string?
-	return if type(value) == "string" and value ~= "" then value else nil
 end
 
 local function count(value): number?
@@ -48,9 +50,20 @@ local function remove(path: string)
 	pcall(tern.fs.remove, path)
 end
 
+--- `tern.kv`, with a value to set or without one to get it. A value that its file does not take lasts until a reload.
+local function store(key: string, value: any?): any
+	if value ~= nil then
+		kept[key] = if pcall(tern.kv.set, key, value) then nil else value
+	elseif kept[key] == nil then
+		local ok, told = pcall(tern.kv.get, key)
+		return if ok then told else nil
+	end
+	return kept[key]
+end
+
 --- Finished and failed chats that the user has seen, by pane, each with the time it ended.
 local function seenBefore(): { [string]: number }
-	local seen = tern.kv.get("seen")
+	local seen = store("seen")
 	return if type(seen) == "table" then seen else {}
 end
 
@@ -58,7 +71,7 @@ local function forget(pane: number)
 	local seen = seenBefore()
 	if seen[tostring(pane)] then
 		seen[tostring(pane)] = nil
-		tern.kv.set("seen", seen)
+		store("seen", seen)
 	end
 	noticed[pane] = nil
 end
@@ -82,7 +95,7 @@ local function clean()
 		end
 	end
 	if gone then
-		tern.kv.set("seen", seen)
+		store("seen", seen)
 	end
 end
 
@@ -230,7 +243,7 @@ local function rowsOf(cx): { any }
 		end
 	end
 	if news then
-		tern.kv.set("seen", seen)
+		store("seen", seen)
 	end
 	table.sort(rows, function(a, b)
 		if a.state ~= b.state then
@@ -247,7 +260,7 @@ local show
 
 local function press(ev, cx)
 	if ev.ev == "fold" then
-		tern.kv.set("folded", not tern.kv.get("folded"))
+		store("folded", not store("folded"))
 	elseif ev.ev == "go" then
 		local pane = tonumber(ev.value)
 		if pane and cx.session:pane(pane) then
@@ -273,7 +286,7 @@ function show(cx)
 	for _, row in rows do
 		waiting += if row.state == "waiting" then 1 else 0
 	end
-	local model = { rows = rows, waiting = waiting, folded = tern.kv.get("folded") == true }
+	local model = { rows = rows, waiting = waiting, folded = store("folded") == true }
 	local before = shown
 	shown = tern.json.encode(model)
 	if shown == before then

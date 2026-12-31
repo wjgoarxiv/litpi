@@ -223,8 +223,10 @@ ends you get, why, and what would change it.
 - `~/.litpi`, which holds the state of a running plan, outside your project. In it, `pictures` has the copies for `lit undo`, and
   `put-aside` the files an undo moved away and the added skills you had changed. LitPi never empties `put-aside`; delete what
   you no longer need. `extensions.json` lists the skills LitPi added, or that you did not want them, and `fonts.json` the font files.
-- `~/.litpi/tern`, one small file for each session in a pane of the Tern terminal, also without the list: the pane, the folder's name, the state,
-  the question asked, the plan's count, the helpers and how full the context is. Only you can read it. It goes when the session ends.
+- `~/.litpi/tern`, one small file for each session in a pane of the Tern terminal: the pane, the folder's name, the state, the question asked, the
+  plan's count, the helpers and how full the context is. Only you can read it. It is also written while you have not answered whether you want
+  the list, but not after a no, and not inside a program such as tmux. It goes when the session ends. After a crash it stays until a chat with
+  LitPi starts and the file is a day old. `uninstall` takes out all of these files with the last program that had LitPi.
 - The plugin `litpi` in Tern's own folder for plugins, if you said yes to [the list](#the-list-in-terns-sidebar).
 - On Linux the icon font and its licence in your font folder, if there was none. See [Round ends](#round-ends).
 - `~/.agents/skills`, one folder for each skill you said yes to.

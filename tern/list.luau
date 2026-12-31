@@ -1,13 +1,15 @@
 -- Draws the rows that window.luau worked out. Tern runs this file apart: `tern` is a global here.
 local MARK = { waiting = "?", failed = "!", finished = "✓", working = "", resting = "" }
 local RETRY = 60 * 1000 -- after a drawing that failed
+local QUIET = 10 * 60 * 1000 -- until that one is forgotten
 
 local kit = tern.kit
-local view, place = nil, ""
+local view, place, stages = nil, "", 0
 
 --- A view that failed in the middle draws nothing any more. So each try has its own, in a place of its own.
-local function stage(ui, name)
-	view, place = kit.view(), name
+local function stage(ui)
+	stages += 1
+	view, place = kit.view(), "try" .. stages
 	ui.el(place, "", "div")
 end
 
@@ -66,7 +68,7 @@ local latest = nil
 local failures = 0
 local waits = false
 
---- One drawing that fails may have met an odd moment. After the second one Tern shows the error and a button to reload.
+--- One drawing that fails may have met an odd moment. After a second one soon after it Tern shows the error and a button to reload.
 local function try(ui, model)
 	latest = model
 	if waits then
@@ -80,9 +82,12 @@ local function try(ui, model)
 	if failures > 1 then
 		error(why)
 	end
+	ui.after(QUIET, function()
+		failures = 0
+	end)
 	waits = true
 	ui.remove(place)
-	stage(ui, "again")
+	stage(ui)
 	ui.after(RETRY, function(later)
 		waits = false
 		try(later, latest)
@@ -91,7 +96,7 @@ end
 
 return {
 	mount = function(ui, model)
-		stage(ui, "first")
+		stage(ui)
 		try(ui, model)
 	end,
 	update = try,

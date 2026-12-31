@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -158,6 +158,19 @@ test('the list stays while one of the two programs keeps LitPi', () => {
   assert.ok(existsSync(list));
   cli(['uninstall']);
   assert.ok(!existsSync(list));
+});
+
+test('the files the chats wrote for the list go with the last program that had LitPi, and only those', () => {
+  const { cli, home } = box(['pi', 'omp']);
+  const folder = join(home, '.litpi/tern');
+  cli(['install', '--yes']);
+  mkdirSync(folder, { recursive: true });
+  for (const name of ['2.json', '2.json.55.tmp', 'mine.txt']) writeFileSync(join(folder, name), '');
+  cli(['uninstall', '--dry-run']);
+  assert.equal(cli(['uninstall', '--pi']).status, 0);
+  assert.equal(readdirSync(folder).length, 3);
+  assert.equal(cli(['uninstall']).status, 0);
+  assert.deepEqual(readdirSync(folder), ['mine.txt']);
 });
 
 test('what Tern refuses is told, and never called added', async () => {

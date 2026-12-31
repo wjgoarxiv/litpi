@@ -2,11 +2,13 @@
 // `node tern-chat.mjs <LitPi's folder> <pi|omp> <facts as JSON> <pane>`, started by the scenes of tern.test.mjs. A Tern
 // without a window does not tell its shells the number of their pane, so it comes with the words.
 import { createCore } from '../../lib/core.mjs';
+import { between } from '../../lib/native.mjs';
 import { connectOmp } from '../../lib/omp.mjs';
 import { connectPi } from '../../lib/pi.mjs';
 
 const [home, program, about, pane] = process.argv.slice(2);
 if (home) { // `node --test` starts this file too
+  for (const name of Object.keys(process.env)) if (between({ [name]: '1' })) delete process.env[name]; // the tests may run in tmux
   Object.assign(process.env, { LITPI_HOME: home, TERN_PANE: pane });
   const { cwd, title, run = null, percent = 20, ago = 0, events = [], surface = '' } = JSON.parse(about);
   const started = Date.now();
