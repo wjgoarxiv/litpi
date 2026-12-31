@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.9 - 2026-12-31
 
 - In the Tern terminal, oh-my-pi's line below the input takes one row whenever the chat has room for it. A row longer than the input grows to
   both sides, with the input in its middle. Before, it took two rows even in a wide window.
