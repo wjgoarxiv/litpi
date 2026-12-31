@@ -2,20 +2,67 @@
 
 [README](../README_ko-KR.md) · [English](./reference.md)
 
+## pi만 쓸 때와 LitPi를 붙였을 때
+
+pi는 일부러 작게 만든 프로그램입니다. pi의 README에는 보조 에이전트(sub-agent)나 계획 모드 같은 기능을 넣지 않았다고 적혀 있고, 안전
+안내에는 도구를 쓸 때마다 허락을 묻지는 않는다고 적혀 있습니다. 아쉬운 기능은 패키지로 더하라고 권합니다. LitPi는 긴 일을
+맡기려는 사람을 위한 그런 패키지입니다.
+
+| 이럴 때 | pi만 쓸 때 | LitPi를 붙였을 때 |
+| --- | --- | --- |
+| 단계가 남았는데 에이전트가 멈춤 | 다음 메시지를 기다립니다 | 계획이 도는 동안 LitPi가 남은 다음 줄로 이어서 보냅니다 |
+| push, 배포, 프로젝트 밖의 파일 삭제를 부름 | 명령이 실행됩니다 | 계획이 도는 동안 허락을 기다립니다 |
+| `.env`나 비밀 키 같은 파일을 엶 | 파일을 읽습니다 | 계획이 도는 동안 막습니다 |
+| "다 됐어요"라고 말함 | 직접 확인해야 합니다 | 줄마다 확인 방법이 있고, 통과한 뒤에 표시합니다 |
+| 결과가 마음에 들지 않음 | git이나 손으로 되돌립니다 | `lit undo`가 목록을 보여 주고 `lit undo yes`가 되돌립니다 |
+| 대화가 길어져 앞부분이 요약됨 | 어디까지 했는지 다시 설명합니다 | 지금 할 줄이 다시 들어오고, `lit handoff`가 메모를 남깁니다 |
+| 돌아왔는데 흐름을 놓침 | 화면을 위로 올려 찾습니다 | `lit now`가 어디까지 왔고 내가 할 일이 무엇인지 말해 줍니다 |
+| 다시 한번 검토받고 싶음 | 직접 말로 부탁합니다 | `lit review`가 다섯 방향에서 봅니다 |
+
+oh-my-pi에는 도우미 기능이 원래 있습니다. 거기서는 LitPi가 계획, 대기 목록, 되돌리기, 카드를 더합니다.
+
+## 설치
+
+`npx @litfamily/litpi@latest install`은 pi와 oh-my-pi가 있는지 찾아보고 아래 질문을 합니다. Enter를 치면 표시된 답으로 넘어갑니다. 고를 것이
+없는 질문은 나오지 않습니다.
+
+| 질문 | Enter를 치면 | 묻지 않고 정하려면 |
+| --- | --- | --- |
+| 어느 프로그램에 넣을까? | 둘 다 | `--pi`나 `--omp` |
+| 에이전트가 [인계 메모](#카드와-상태-줄)를 언제 알아서 쓰게 할까? | 꺼 둡니다. 전에 고른 것이 있으면 그대로입니다 | `--auto-handoff 40` 또는 `off` |
+| 대화를 [Tern 사이드바](#tern-사이드바의-목록)에 띄울까? Tern이 있을 때만 묻습니다 | **아니요**. LitPi가 이 답을 기억합니다 | `npx @litfamily/litpi@latest tern install` |
+| [답을 어떤 말투로 할까?](#답의-말투) | 모델이 원래 하던 대로. 전에 고른 것이 있으면 그대로입니다 | `--style eli5`, `--style asd-ste100`, `--style off` |
+| [도우미가 누구의 모델을 쓸까?](#도우미의-모델) | 대화하는 모델. 전에 고른 것이 있으면 그대로입니다 | `--helper-model <provider/model>` 또는 `same` |
+| [추가 스킬](#추가-스킬)도 넣을까? | **아니요**. LitPi가 이 답을 기억합니다 | `npx @litfamily/litpi@latest extensions install --all --yes` |
+| 이 표시의 양 끝이 [둥근가](#둥근-끝)? 직접 보고 답하세요 | LitPi가 터미널을 보고 짐작한 답 | `--round-ends round` 또는 `square` |
+
+대화하는 모델은 pi나 oh-my-pi에서 고른 그대로입니다. 질문이 끝나면 실행할 명령이 나옵니다. 모두 두 프로그램에 원래 있는
+명령(`pi install`, `omp plugin install`)이고, Enter를 치면 실행됩니다. 둥근 끝을 묻는 질문만 그 뒤에 나옵니다. `--dry-run`은 명령만 보여 주고,
+`--yes`는 묻지 않고 실행하되 따로 더하는 두 가지는 넣지 않습니다.
+
+지금 pi가 폴더에 있는 LitPi를 쓰고 있다면 npm 패키지로 바꿔 줍니다. 그 폴더의 파일은 남습니다.
+
+`install --agent`는 코딩 에이전트가 읽을 안내문을 출력합니다. 에이전트는 `--dry-run`으로 먼저 살펴보고 물어본 뒤, 그러라고 하면
+`install --yes`를 실행합니다. 추가 스킬과 Tern의 목록은 따로 허락해야 넣습니다.
+
 ## 쓸 수 있는 말
 
 `lit fix the date bug in src/dates.js`처럼 `lit` 뒤에 할 일을 쓰면 한 가지를 만들거나 고칩니다. 실패하는 테스트를 먼저 쓰고,
-고치고, 됐다는 증거를 보여 줍니다. 아래 말들은 저마다 맡은 일이 있습니다.
+고치고, 됐다는 증거를 보여 줍니다. `lit`은 늘 맨 앞에 씁니다. 아래 말들은 저마다 맡은 일이 있습니다.
 
 | 하고 싶은 일 | 치는 말 |
 | --- | --- |
+| 만들기 전에 생각하기 | `lit plan <할 일>`. 계획서가 `plans/`에 생기고, 시작할지 LitPi가 묻습니다 |
+| 계획을 돌리기 | 그 질문에 `yes`, 또는 `lit start work` |
 | 흐릿한 생각을 또렷하게 하기 | `lit interview <생각>` |
 | 계획이 어디서 틀어질지 찾기 | `lit crucible plans/<이름>.md` |
 | 바뀐 코드를 다섯 방향에서 검토받기 | `lit review` |
 | 고장의 원인 찾기 | `lit debug <증상>` |
 | 출처가 달린 답 얻기 | `lit research <질문>` |
 | 오늘은 여기까지 하고 메모 남기기 | `lit handoff` |
+| 이 세션이 어디까지 왔는지 보기 | `lit now` |
 | 며칠 만에 돌아와 열린 계획 모두 보기 | `lit now 자세히` |
+| 답을 더 쉽게 받기 | `lit style eli5`. `lit style off`를 칠 때까지 이어집니다 |
 
 전체 목록은 `lit help`에 있습니다. 위의 질문을 빼면 `lit` 없이 쓴 말은 평소처럼 처리됩니다. 그 말이 위의 일 가운데 하나와 잘 맞으면 LitPi가
 에이전트에게 알맞은 안내서를 한 세션에 한 번만 알려 줍니다.
@@ -25,10 +72,6 @@ LitPi는 두 프로그램에서 같은 방식으로 일합니다. `lit review`�
 줍니다. 이미 쓰는 `task` 도구가 있으면 그것을 그대로 둡니다. 도우미는 빈 대화로 시작하는 또 하나의 pi라서,
 보통 세션처럼 토큰이 듭니다. 계획이 도는 동안에는 도우미도 같은 안전장치를 거칩니다. oh-my-pi에는 언어 서버와
 브라우저 도구도 있는데, pi에서는 에이전트가 그 일을 프로젝트의 명령으로 합니다.
-
-발표 자료, 워드와 엑셀 파일, 그림, 영상은 따로 모아 둔
-[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에서 가져옵니다. 이런 것을 부탁하면 에이전트가 무엇을 어디에
-넣을지 먼저 말하고, 그러라고 답한 뒤에만 `~/.agents/skills`에 넣습니다.
 
 ### `lit now`
 
@@ -166,6 +209,12 @@ lit undo
 `LITPI_HUD_MOTION=off`는 카드의 움직임을 끄고, `NO_COLOR=1`은 색을 뺍니다.
 LitPi를 업데이트한 뒤에는 프로그램을 끝내고 다시 켜세요. `/reload`로는 옛 카드가 남습니다.
 
+### Tern 터미널의 카드
+
+Tern 터미널에서 oh-my-pi를 쓰면 카드와 입력 칸 아래 줄을 Tern의 자체 요소로, Tern에서 고른 글꼴로 그립니다.
+모양은 다른 터미널에서와 같습니다. 그 컴퓨터에 연결한 휴대전화에서도 그렇게 보이고,
+따로 설치할 것은 없습니다. pi의 카드는 Tern에서도 다른 터미널과 똑같이 나옵니다.
+
 ### Tern 사이드바의 목록
 
 Tern 터미널에서는 그 창에 있는 pi와 oh-my-pi 대화를 사이드바에 모두 늘어놓을 수 있습니다. 대화마다 표시와 이름, 둘째 줄이 있습니다.
@@ -217,6 +266,24 @@ WSL에서 설치하면 윈도우용 Tern에는 넣을 수 없습니다.
 
 `LITPI_HUD_GLYPHS=square`나 `round`를 설정하면 묻지 않고 그대로 그립니다. `square`로 두면 글꼴도 넣지 않습니다. 지금 어느 쪽인지, 왜 그런지,
 어떻게 바꾸는지는 `lit doctor`가 알려 줍니다.
+
+## 추가 스킬
+
+발표 자료, 워드와 엑셀 파일, 그림, 웹페이지, 영상, 3D 장면은 따로 모아 둔
+[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에서 가져옵니다. 이런 것을 부탁하면 에이전트가 무엇을 어디에
+넣을지 먼저 말하고, 그러라고 답한 뒤에만 넣습니다. 아니라고 하면 그 세션에서는 다시 묻지 않습니다.
+
+```bash
+npx @litfamily/litpi@latest extensions list                   # 스킬 17개와 지금 있는 것
+npx @litfamily/litpi@latest extensions install lit-docx       # 하나만
+npx @litfamily/litpi@latest extensions install --all --yes    # 전부, 약 40 MB
+npx @litfamily/litpi@latest extensions update                 # LitPi가 넣은 것을 새 버전으로
+npx @litfamily/litpi@latest extensions remove lit-docx        # 하나 빼기
+```
+
+`~/.agents/skills`에 들어가고, 이 폴더를 읽는 다른 에이전트 프로그램에서도 보입니다. `extensions update`와 `extensions remove`는 LitPi가
+넣은 것만 건드립니다. 그중 직접 고친 것은 `~/.litpi/put-aside`로 옮겨 두고, 원래 있던 폴더는 그대로 둡니다. 스킬을 넣으려면 git과 네트워크가
+필요합니다. 3D 장면을 렌더링하려면 Blender가 필요한데, 들어 있지 않습니다.
 
 ## LitPi가 쓰는 곳
 

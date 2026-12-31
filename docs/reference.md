@@ -2,20 +2,67 @@
 
 [README](../README.md) · [한국어](./reference_ko-KR.md)
 
+## pi alone, and pi with LitPi
+
+pi is small on purpose. Its README says that it "skips features like sub-agents and plan mode", and its safety page that it
+"does not ask for approval before every tool call". It invites you to add a package for what you miss. LitPi is such a
+package, for long jobs.
+
+| When… | pi alone | With LitPi |
+| --- | --- | --- |
+| the agent stops with steps left | It waits for your next message | While a plan runs, LitPi sends it on to the next open row |
+| it calls a push, a release or a delete outside the project | The command runs | While a plan runs, it waits for your word |
+| it opens a file such as `.env` or a private key | The file is read | While a plan runs, it is refused |
+| it says "done" | You check | Each row names its check, and is ticked after it passed |
+| you do not like the result | You put the files back with git or by hand | `lit undo` shows the list, `lit undo yes` puts them back |
+| the conversation was shortened | You explain where you were | The current row comes back, and `lit handoff` leaves a note |
+| you come back and lost track | You scroll up | `lit now` says where it stands and what you do |
+| you want a second look | You ask in your own words | `lit review` looks from five sides |
+
+oh-my-pi has helpers of its own. There LitPi adds the plan, the waiting list, the undo and the card.
+
+## Installing
+
+`npx @litfamily/litpi@latest install` looks for pi and oh-my-pi and asks these questions. Enter takes the marked answer. Each of
+them comes only when there is something to choose.
+
+| Question | What Enter does | Without the question |
+| --- | --- | --- |
+| Which program? | both | `--pi` or `--omp` |
+| When should the agent write a [handoff note](#the-card-and-the-status-line) by itself? | off, or what you chose before | `--auto-handoff 40`, or `off` |
+| List your chats in [Tern's sidebar](#the-list-in-terns-sidebar)? Asked only where Tern is found | **No**, and LitPi keeps that answer | `npx @litfamily/litpi@latest tern install` |
+| [How should the answers be worded?](#how-answers-are-worded) | as your model words them, or what you chose before | `--style eli5`, `--style asd-ste100` or `--style off` |
+| [Whose model should the helpers use?](#the-model-of-the-helpers) | the one of the conversation, or what you chose before | `--helper-model <provider/model>`, or `same` |
+| Add the [extra skills](#extra-skills)? | **No**, and LitPi keeps that answer | `npx @litfamily/litpi@latest extensions install --all --yes` |
+| Are both ends of this pill [round](#round-ends)? Look before you answer | what LitPi thinks of your terminal | `--round-ends round` or `square` |
+
+The model you talk to stays the one you chose in pi or oh-my-pi. After the questions you see the commands the installer is going
+to run. They are the programs' own (`pi install`, `omp plugin install`), and Enter runs them. Only the question about the round
+ends comes after that. `--dry-run` only shows the commands, and `--yes` runs them without a question and without the two extras.
+
+If pi runs LitPi from a folder now, the published package takes its place. The files in that folder stay.
+
+`install --agent` prints a guide for a coding agent. The agent looks first with `--dry-run`, asks you, and after your yes runs
+`install --yes`. That yes does not cover the extra skills or the list in Tern; they need their own.
+
 ## The words
 
 `lit` and a task, such as `lit fix the date bug in src/dates.js`, builds or fixes one thing: a failing test first, then
-the change, then the proof. These words do one particular job:
+the change, then the proof. `lit` stands at the start of the line. These words do one particular job:
 
 | You want to | Type |
 | --- | --- |
+| think before building | `lit plan <task>`; the plan goes to `plans/`, then LitPi asks whether to start |
+| let the plan run | `yes` to that question, or `lit start work` |
 | clear up a vague idea | `lit interview <idea>` |
 | find out how a plan could fail | `lit crucible plans/<name>.md` |
 | have a change reviewed from five sides | `lit review` |
 | find the cause of a failure | `lit debug <what happens>` |
 | get an answer with its sources | `lit research <question>` |
 | stop for today and leave a note | `lit handoff` |
+| see where this session stands | `lit now` |
 | come back after days and see every open plan | `lit now detail` |
+| read simpler answers | `lit style eli5`, until `lit style off` |
 
 `lit help` lists all of them. Apart from the questions above, a prompt without `lit` runs as usual. When one of these
 jobs fits it well, LitPi tells the agent about the matching instructions, once per session.
@@ -25,10 +72,6 @@ side, and a smaller one gets the five looks one after another. oh-my-pi has help
 `task` tool for them, unless you already have one. Each helper is another pi with an empty conversation, so it
 costs tokens like any session, and the guard of a running plan checks it too. oh-my-pi also has its
 own language server and browser tools; in pi the agent uses the project's own commands for that.
-
-Decks, Word and Excel files, figures and films come from a separate collection,
-[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). When you ask for one, the agent says what it would add
-and where, and adds it to `~/.agents/skills` only after your yes.
 
 ### `lit now`
 
@@ -165,6 +208,12 @@ If another extension sets the working text too, the last one wins.
 `LITPI_HUD_MOTION=off` keeps the card still, and `NO_COLOR=1` takes the colour away. After an update of LitPi, quit the
 program and start it again; `/reload` keeps the old card.
 
+### The card in the Tern terminal
+
+In the Tern terminal, oh-my-pi draws the card and the line below the input with Tern's own parts, in the font you chose for
+Tern. They look as they do in other terminals, also on phones connected to that computer, with nothing more to install.
+pi shows the same card there as in any terminal.
+
 ### The list in Tern's sidebar
 
 In the Tern terminal the sidebar can list every pi and oh-my-pi chat of the window. Each chat has a mark, its name and a second line.
@@ -216,6 +265,24 @@ nowhere shows boxes.
 
 `LITPI_HUD_GLYPHS=square` or `round` decides it without a question; `square` also keeps the font from being added. `lit doctor` says which
 ends you get, why, and what would change it.
+
+## Extra skills
+
+Decks, Word and Excel files, figures, web pages, films and 3D scenes come from a separate collection,
+[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). When you ask for one, the agent says what it would add
+and where, and adds it only after your yes. After a no it does not ask again in that session.
+
+```bash
+npx @litfamily/litpi@latest extensions list                   # the 17 skills, and which are there
+npx @litfamily/litpi@latest extensions install lit-docx       # one of them
+npx @litfamily/litpi@latest extensions install --all --yes    # all, about 40 MB
+npx @litfamily/litpi@latest extensions update                 # the newest of those LitPi added
+npx @litfamily/litpi@latest extensions remove lit-docx        # take one out
+```
+
+They go to `~/.agents/skills`, which other agent programs read too. `extensions update` and `extensions remove` touch only
+what LitPi put there. A copy you changed is moved to `~/.litpi/put-aside`, and a folder of your own stays as it is. Adding a skill
+needs git and a network. Rendering 3D scenes needs Blender, which is not included.
 
 ## What it writes
 
