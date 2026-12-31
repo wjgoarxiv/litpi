@@ -34,7 +34,7 @@ test('the facts name the plan, the next row, the word and what waits, and no run
   await ask('lit debug the crash');
   assert.deepEqual(await facts(), { run: null, word: 'debug', handoff: null });
   await ask('lit start work');
-  const run = { name: 'a', done: 1, total: 3, next: '2. Second', waiting: 0, waitsForX: false, mine: true, paused: false };
+  const run = { name: 'a', done: 1, total: 3, blocked: 0, next: '2. Second', waiting: 0, waitsForX: false, mine: true, paused: false };
   assert.deepEqual(await facts(), { word: 'start work', run, handoff: null });
   assert.deepEqual(await facts('s2'), { word: null, run: { ...run, mine: false }, handoff: null });
   await bash('git push origin main');
@@ -42,6 +42,17 @@ test('the facts name the plan, the next row, the word and what waits, and no run
   assert.deepEqual(await facts(), { word: 'start work', run: { ...run, waiting: 1, waitsForX: true, paused: true }, handoff: null });
   await type('lit cancel');
   assert.deepEqual(await facts(), { run: null, word: 'start work', handoff: null });
+});
+
+test('the facts count the open rows with a mark under them, not a ticked one, and never say why', async () => {
+  const { path, ask, facts } = setup();
+  writeFileSync(path, '- [x] 1. First\n  BLOCKED: over\n- [ ] 2. Second\n  BLOCKED: the secret reason\n- [ ] 3. Third\n  - IMPOSSIBLE: no\n- [ ] 4. Fourth\n```\n- [ ] 5. Not a row\n  BLOCKED: no\n```\n');
+  await ask('lit start work');
+  const { run } = await facts();
+  assert.deepEqual([run.done, run.total, run.blocked], [1, 4, 2]);
+  assert.doesNotMatch(JSON.stringify(run), /secret/u);
+  writeFileSync(path, '# No rows\n\nBLOCKED: nothing\n');
+  assert.equal((await facts()).run.blocked, 0);
 });
 
 const RUN = { name: 'export-json', done: 2, total: 5, next: '3. Describe the flag', waiting: 0, waitsForX: false, mine: true, paused: false };
@@ -67,6 +78,26 @@ test('the card says the state first, and what waits for the user before anything
   assert.match(draw({ ...IDLE, planned: 'csv', route: { skill: 'litpi-plan', word: 'plan' } }), /YOUR TURN ●[\s\S]*plan saved: csv · lit start work runs it/u);
   assert.match(draw({ ...IDLE, finished: { name: 'csv', total: 3, at: 0 } }), /· csv ─+ DONE ✓ ─╮\n│ plan ✓ ━━ work 3\/3 ✓ ━━ done ✓/u);
   assert.match(draw({ run: null, step: { at: 2 }, route: { skill: 'litpi-loop' } }), /GREEN ● ─╮\n│ PIN ✓ ━━ RED ✓ ━━ \[GREEN\] ━━ VERIFY · ── REVIEW ·/u);
+});
+
+test('blocked rows stand behind the count, and go first where room is short', () => {
+  const run = { ...RUN, done: 3, total: 22, blocked: 18 };
+  assert.match(draw({ run }), /└ task 3\/22 #------- · 18 blocked · next ▸ 3\. Describe the flag +- bash/u);
+  assert.match(draw({ run: { ...run, next: null } }), /└ task 3\/22 #------- · 18 blocked +- bash/u);
+  assert.match(draw({ run: { ...run, waiting: 1 } }), /└ task 3\/22 #------- · 18 blocked · lit approve runs them · lit deny drops them/u);
+  for (const change of [{}, { next: '3. Short' }, { next: null }, { waiting: 1 }, { paused: true }]) {
+    const seen = new Set();
+    for (let width = 30; width < 130; width += 1) {
+      const [told, bare] = [18, 0].map((blocked) => draw({ run: { ...run, ...change, blocked }, working: !change.paused }, width).split('\n').map((line) => line.replaceAll(/ {2,}|─+/gu, ' ')));
+      const line = told.find((one) => one.includes('blocked'));
+      seen.add(Boolean(line));
+      if (!line) { assert.deepEqual(told, bare); continue; }
+      const title = / ▸ (.*?)(?: [-│].*)?$/u.exec(line)?.[1];
+      if (title) assert.ok(title.length >= 15 || title === '3. Short', `${width}: ${line}`);
+      else assert.deepEqual(told.map((one) => one.replace(' · 18 blocked', '')), bare);
+    }
+    assert.deepEqual([...seen], [false, true]);
+  }
 });
 
 test('each helper has a row with what it does, and a low window shows fewer of them', () => {

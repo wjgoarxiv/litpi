@@ -142,6 +142,8 @@ The card above the input shows where the work stands:
 The card is in colour and moves while the agent works; a wide window adds a small sunset. It shows the step, the running tool
 and how long it takes, each helper of a review, a badge for each skill this session used (LitPi's, your own and the extra ones), the context, the cost and the branch. Its frame turns
 amber with `YOUR TURN` when something waits for you, and green when a plan is done. A window under 24 columns or 20 rows gets one line.
+When rows of the plan wait with a `BLOCKED:` or `IMPOSSIBLE:` line, the card says how many beside the count, such as `3/22 · 18 blocked`. A
+narrow card leaves that out first.
 
 A status line stands under the input, with your last words below it:
 
@@ -171,8 +173,8 @@ In the Tern terminal the sidebar can list every pi and oh-my-pi chat of the wind
 
 - **The order.** Chats that wait for you stand at the top, the longest wait first. Below them come those that stopped with an error, those that
   finished, those that work, and those that rest. A chat counts as finished until you have looked at it.
-- **The second line** is the question a chat asks. While it works, it is the step it is in and the plan's count, such as `work, 2/5 done`. Running
-  helpers get a line of their own. A time says how long a chat waits or since when it is finished, and `ctx 85%` that its context is nearly full.
+- **The second line** is the question a chat asks. While it works, it is the step it is in and the plan's count, such as `work, 2/5 done`, with
+  `, 1 blocked` behind it when a row is blocked. Running helpers get a line of their own. A time says how long a chat waits or since when it is finished, and `ctx 85%` that its context is nearly full.
 - **A press** on a chat goes to it. "Next chat that needs me" in Tern's command palette goes from one waiting, stopped or finished chat to the
   next. A press on the heading folds the list, and it stays folded.
 

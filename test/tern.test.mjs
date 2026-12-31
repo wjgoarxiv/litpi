@@ -71,6 +71,16 @@ expect-node ".chat.resting[title='π - notes, rests']"
 `, { rests, works, ready, broke, asks });
 });
 
+test('a plan with blocked rows says how many behind its count', { skip }, () => {
+  play('blocked', `CHAT(works, 2)
+${TAB}CHAT(stuck, 4)
+wait 2500
+shot chats
+expect-node ".chat.working[title$=': work, 2/5 done']"
+expect-node ".chat.working[title$=': work, 3/22 done, 18 blocked']"
+`, { works, stuck: { ...works, run: { ...RUN, done: 3, total: 22, blocked: 18 } } });
+});
+
 test('a long question and helpers fit a narrow list and large letters', { skip }, () => {
   const long = { ...asks, title: 'π - shop - export of the invoices', events: [['turn_start'], says('Shall I write the invoices as CSV with a semicolon, or keep the file as it is now?')] };
   for (const [name, size, css] of [['narrow', 14, '.head, .chats { width: 140px; }'], ['large', 20, '']]) play(name, `ui-font-size ${size}

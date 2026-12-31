@@ -164,9 +164,12 @@ local function lineOf(state: string, facts): string?
 	elseif state == "working" then
 		table.insert(parts, text(facts.stage) or text(facts.work) or "works")
 	end
-	local done, total = count(facts.done), count(facts.total)
+	local done, total, blocked = count(facts.done), count(facts.total), count(facts.blocked)
 	if done and total and total > 0 then
 		table.insert(parts, string.format("%d/%d done", done, total))
+		if blocked and blocked > 0 then
+			table.insert(parts, string.format("%d blocked", blocked))
+		end
 	end
 	return if #parts > 0 then table.concat(parts, ", ") else nil
 end

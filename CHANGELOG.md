@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When rows of the running plan wait with a `BLOCKED:` or `IMPOSSIBLE:` line, the card says how many beside its count: `3/22 · 18 blocked`.
+  Tern's list says it too. A narrow card leaves it out first. In Tern a card with such rows shows the sunset only when it is very wide.
 - A LitPi skill opened by its command, such as `/skill:litpi-plan`, now shows the LIT picture with its name for a few seconds, as a `lit`
   prompt does. In oh-my-pi that counts in the middle of a sentence too. Before, only the card changed. A session you resume does not show the
   picture again.

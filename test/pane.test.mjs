@@ -97,13 +97,16 @@ test('a plan shows how far it is, and what the user can type stands where the qu
   const facts = { run: RUN };
   const { fire } = chat(connectPi, facts);
   await fire('turn_start');
-  assert.deepEqual([read().state, read().work, read().stage, read().done, read().total], ['working', 'signup-page', 'work', 2, 5]);
+  assert.deepEqual([read().state, read().work, read().stage, read().done, read().total, read().blocked], ['working', 'signup-page', 'work', 2, 5, undefined]);
+  facts.run = { ...RUN, blocked: 2 };
+  await fire('turn_start');
+  assert.equal(read().blocked, 2);
   for (const [run, question] of [
     [{ waiting: 2, waitsForX: true }, 'lit approve x runs them · lit deny drops them'],
     [{ paused: true }, 'lit resume goes on · lit cancel ends it'],
     [{}, 'next ▸ 3. Show an error'],
   ]) {
-    facts.run = { ...RUN, ...run };
+    facts.run = { ...RUN, ...run, blocked: 2 };
     await fire('agent_end', says('Row 2 is done.'));
     assert.deepEqual([read().state, read().question], ['waiting', question]);
   }

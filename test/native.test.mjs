@@ -76,6 +76,21 @@ test('the nodes tell in every state what the rows of the card and of the line be
   }
 });
 
+test('blocked rows stand behind the count with the cells they need, and take the evening away from a card of the usual width', () => {
+  const task = (change) => wordsOf(grown([view(change).card(TALL)])).replaceAll(/\s+/gu, ' ');
+  const run = { ...RUN, done: 3, total: 22, blocked: 18 };
+  assert.match(task({ run }), /task 3\/22 · 18 blocked · next ▸ 3\. Describe the flag/u);
+  assert.match(task({ run: { ...run, next: null } }), /task 3\/22 · 18 blocked/u);
+  assert.doesNotMatch(task({ run: { ...run, waiting: 2 } }), /blocked/u); // the command has the place of the count
+  assert.deepEqual(roleOf(grown([view({ run: { ...run, blocked: 0 } }).card(TALL)]), 'blocked'), []);
+  const need = (change) => roleOf(grown([view({ run, ...change }).card(TALL)]), 'blocked')[0].props.mark;
+  // Two cells on each side, the corner, the count, its gauge, the fact, 16 cells of the title, and the tool with its clock.
+  assert.equal(need({}), `w${4 + 2 + 10 + 8 + 13 + 10 + 16 + 2 + 2 + 4 + 3 + 5 + 1}`);
+  assert.equal(need({ working: false, run: { ...run, next: 'Go' } }), `w${4 + 2 + 10 + 8 + 13 + 10 + 2 + 1}`);
+  assert.match(DRESS, new RegExp(`\\[data-mark="${need({})}"\\] \\{ display: none`, 'u'));
+  assert.match(DRESS, /:has\(\[data-role="litpi\.blocked"\]\) \[data-role="litpi\.sky"\] \{ display: none; \}/u);
+});
+
 test('the clock is the terminal\'s own, and only what changed is sent again', () => {
   const made = view({ tool: { name: 'bash', at: Date.now() - 12300 } });
   const nodes = all(grown(made.card(TALL)));
@@ -231,7 +246,7 @@ function host(id, load) {
 }
 
 test('the style sheet names only parts the card has, and a card whose sheet cannot be sent still stands', async () => {
-  const parts = new Set([...all(grown([view({ helpers: HELPERS }).card(TALL)])), ...all(grown([view({ run: null, step: { at: 2 } }).card(TALL), view({ ...REST, skills: [], route: null, word: null }).card(TALL), view({}).row(TALL), view({}).card(() => 20)]))].map(({ props }) => props.role));
+  const parts = new Set([...all(grown([view({ helpers: HELPERS }).card(TALL)])), ...all(grown([view({ run: null, step: { at: 2 } }).card(TALL), view({ ...REST, skills: [], route: null, word: null }).card(TALL), view({}).row(TALL), view({ run: { ...RUN, blocked: 1 } }).card(() => 20)]))].map(({ props }) => props.role));
   for (const [, role] of DRESS.matchAll(/data-role="(litpi\.[a-z]+)"/gu)) assert.ok(parts.has(role), role);
   const { made, fire } = host('undressed', async () => ({ ...kit, dress: () => { throw new Error('no sheets here'); } }));
   await fire('session_start');
