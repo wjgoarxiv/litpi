@@ -97,12 +97,14 @@ async function faults(height) {
   for (const part of ['card', 'row']) {
     const [box] = await boxes(`[data-role="litpi.${part}"]`);
     if (!box) { wrong.push(`litpi.${part} is not there`); continue; }
-    const [x, y, wide, high] = box.rect;
+    const [, y, , high] = box.rect;
+    // The line begins three cells left of the card, where the bars before its rows are cut off, and may go as far as the card.
+    const [x, end] = [card, box].filter(Boolean).reduce(([from, to], { rect: [at, , long] }) => [Math.min(from, at), Math.max(to, at + long)], [Infinity, 0]);
     if (height < 460 && high > 32) wrong.push(`litpi.${part} is ${high} px high in a low window, and one row is enough`);
     if (y < 0 || y + high > height) wrong.push(`litpi.${part} leaves the window`);
     const out = (await boxes(`[data-role="litpi.${part}"] *`))
       .filter(({ path }) => !/\.sf-spin[^>]*>/u.test(path)) // the frames of a waiting sign stand in a row behind a window of one
-      .filter(({ rect: [left, up, w, h] }) => left < x - 1 || up < y - 1 || left + w > x + wide + 1 || up + h > y + high + 1)
+      .filter(({ rect: [left, up, w, h] }) => left < x - 1 || up < y - 1 || left + w > end + 1 || up + h > y + high + 1)
       .filter(({ rect: [, up] }) => height >= 460 || up < y + high - 1); // in a low window the rows below the first are cut off whole
     if (out.length > 0) wrong.push(`${out.length} pieces leave litpi.${part}, the first is ${out[0].path.split('>').at(-1)}`);
   }

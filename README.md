@@ -116,8 +116,9 @@ do now?", gets the `lit now` answer too.
 A card stands above the input and moves while the agent works. It names the step, the running tool, the next row, the
 context you have used and the branch. Its frame turns amber when something waits for you.
 
-In the Tern terminal, oh-my-pi draws the card and the line below the input with Tern's own parts, also on phones
-connected to that computer, with nothing more to install. pi shows the same card there as in any terminal.
+In the Tern terminal, oh-my-pi draws the card and the line below the input with Tern's own parts, in the font you chose for
+Tern. They look as they do in other terminals, also on phones connected to that computer, with nothing more to install.
+pi shows the same card there as in any terminal.
 
 <p align="center"><img src="./docs/assets/card-states.webp" width="860" alt="Three cards of the same plan. WORK: row 2 is next and the agent is thinking. YOUR TURN: one step waits, with lit approve x and lit deny. DONE: all 3 rows are done." /></p>
 
