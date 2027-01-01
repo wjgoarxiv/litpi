@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `lit start work order-page` finds `plans/order-page.md` or `plans/2027-01-01-order-page.md` by its name alone.
+
 ## 0.1.10 - 2027-01-01
 
 - When rows of the running plan wait with a `BLOCKED:` or `IMPOSSIBLE:` line, the card says how many beside its count: `3/22 · 18 blocked`.

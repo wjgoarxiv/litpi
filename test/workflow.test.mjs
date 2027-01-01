@@ -937,3 +937,19 @@ test('when the start cannot be saved, nothing runs until the user types again', 
   assert.equal(run().status, 'active');
   assert.match(await s1.bash(PUSH), /parked this as step 1/u);
 });
+
+test('a plan starts by its name alone, without the folder, the ending or the date', async () => {
+  const plans = { 'a.md': PLAN, '2027-01-01-order-page.md': PLAN };
+  for (const typed of ['order-page', 'order-page.md', '"2027-01-01-order-page"', 'plans/2027-01-01-order-page']) {
+    const { open, run } = setup(plans);
+    assert.match(await open().ask(`lit start work ${typed}`), /started the plan plans\/2027-01-01-order-page\.md/u, typed);
+    assert.equal(run().plan, 'plans/2027-01-01-order-page.md');
+  }
+  assert.match(await setup({ ...plans, 'order-page.md': PLAN }).open().ask('lit start work order-page'), /started the plan plans\/order-page\.md/u);
+  const two = setup({ ...plans, '2027-01-02-order-page.md': PLAN });
+  assert.match(await two.open().ask('lit start work order-page'), /nothing was started.*plans\/2027-01-01-order-page\.md, plans\/2027-01-02-order-page\.md/u);
+  const done = setup({ 'a.md': PLAN, '2026-01-01-order-page.md': '- [x] 1. A\n' });
+  assert.match(await done.open().ask('lit start work order-page'), /nothing was started.*no open plan named order-page.*plans\/a\.md/u);
+  assert.match(await done.open().ask('lit start work ../a'), /nothing was started/u);
+  assert.deepEqual([two.run(), done.run()], [undefined, undefined]);
+});
