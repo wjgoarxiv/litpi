@@ -4,7 +4,7 @@
 // Needs tmux. Pictures need Google Chrome; without it there are only the .html files.
 // Each run gets a new HOME under the scratch folder and its own tmux server; no key, account or network is used.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,6 +97,7 @@ async function setup(name, label) {
   const [home, cwd] = ['home', 'work'].map((part) => join(root, part));
   const agent = join(home, program.home, 'agent');
   for (const folder of [join(cwd, 'plans'), agent]) mkdirSync(folder, { recursive: true });
+  cpSync(join(dirname(ENTRY), '..', 'skills'), join(agent, 'skills'), { recursive: true }); // for `/skill:`
   writeFileSync(join(cwd, 'plans', 'signup-page.md'), plan(' '));
   writeFileSync(join(root, 'half.md'), plan('x'));
   const model = await standIn();
@@ -166,6 +167,12 @@ async function screen(name, width) {
     const [then, later] = [see('-e'), (await pause(600), see('-e'))];
     checks.push(['a paused card comes to rest', then === later]);
     checks.push(['a paused plan is on the screen', /signup-page ─+ PAUSED ●[\s\S]*lit resume/u.test(paused)]);
+    tmux('send-keys', '-t', 'one', '-l', '/skill:litpi-plan a page');
+    await pause(500);
+    tmux('send-keys', '-t', 'one', 'Enter');
+    await pause(2000); // the picture stays for six seconds
+    checks.push(['a skill opened by its command brings the picture', /LIT IGNITED · lit-plan/u.test(see())]);
+    shoot('command');
   } finally {
     tmux('kill-server');
     model.close();

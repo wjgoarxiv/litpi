@@ -1,12 +1,12 @@
 // What LitPi draws in oh-my-pi inside the Tern terminal, in panes of several sizes, chat looks and font sizes: at the start,
-// while a plan runs, paused, and beside a tray with a job and a helper.
+// while a plan runs, paused, beside a tray with a job and a helper, and when a skill is opened by its command.
 // Tern lays an add-on's part into a box of its own width, so a part drawn as rows for the whole pane is cut there.
 // usage: node scripts/qa-tern.mjs <scratch folder>
 // Needs `tern` and `omp`: on the PATH, or where the Tern app keeps them; without them it ends with 2. Keep the folder's path
 // short, because it holds sockets. Each run gets a new HOME, settings and server under it; no window opens, and no key, account
 // or running Tern is used.
 import { execFile, spawn } from 'node:child_process';
-import { accessSync, constants, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, cpSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -79,6 +79,7 @@ const root = mkdtempSync(join(scratch, 't-'));
 const [home, cwd, config, shots] = ['home', 'work', 'conf', 'shots'].map((part) => join(root, part));
 const agent = join(home, '.omp', 'agent');
 for (const folder of [join(cwd, 'plans'), agent, config]) mkdirSync(folder, { recursive: true });
+cpSync(join(dirname(ENTRY), '..', 'skills'), join(agent, 'skills'), { recursive: true }); // for `/skill:`
 const [control, daemon] = ['c.sock', 'd.sock'].map((name) => join(root, name));
 if (Buffer.byteLength(control) > 90) throw new Error(`${scratch} is too long for a socket; take a folder such as /tmp/litpi-qa-tern`);
 writeFileSync(join(cwd, 'plans', 'signup-page.md'), plan(' '));
@@ -255,6 +256,25 @@ try {
   await pause(1500);
   await shoot('dots', WIDE, true);
   await shoot('dots', SIZES[0]);
+
+  // A skill opened by its command brings the picture, in the middle of a sentence too; a quoted name does not.
+  await ctl('size', ...USUAL.map(String), '1');
+  for (const [label, prompt, name] of [
+    ['a quoted command', 'what does `/skill:litpi-plan` do?', null],
+    ['a command', '/skill:litpi-plan a page', 'plan'],
+    ['a command in a sentence', 'look at the form with /skill:litpi-debug please', 'debug'],
+  ]) {
+    const asked = model.asked();
+    await type(prompt);
+    const read = await until(() => model.asked() > asked, 8000);
+    await pause(1000);
+    // Tern gives this part no role and paints its letters, so the name is read from the card's skills.
+    const there = (await boxes('.sf-dock .sf-ansi')).length > 0;
+    const card = await words('[data-role="litpi.card"]');
+    const { png } = await ctl('shot', label.replaceAll(' ', '-'));
+    check(`${label} brings ${name ? `the picture of ${name}` : 'no picture'}`, [!read && 'the model was not asked', name ? !there && 'there is none' : there && 'there is one', name && !card.includes(name) && `the card does not name ${name}`].filter(Boolean));
+    lines.push(`  ${png}`);
+  }
 } catch (error) {
   lines.push(`FAIL | ${error.message}`, `  ${(await ctl('shot', 'failed').catch(() => ({ png: 'no picture' }))).png}`);
 } finally {
