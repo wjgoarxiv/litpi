@@ -43,6 +43,19 @@ function chat(connect = connectPi, facts = {}) {
 const says = (text, stopReason = 'stop') => ({ messages: [{ role: 'assistant', stopReason, content: [{ type: 'text', text }] }] });
 const RUN = { name: 'signup-page', done: 2, total: 5, next: '3. Show an error', waiting: 0, waitsForX: false, mine: true, paused: false };
 
+test('a pane with a long number has its file too, and one left there goes like any other', async () => {
+  for (const pane of ['8589934745', '115964116994']) { // the second window of Tern counts from 2^33 on
+    process.env.TERN_PANE = pane;
+    await chat().fire('session_start');
+    const long = join(folder(), `${pane}.json`);
+    assert.equal(JSON.parse(readFileSync(long, 'utf8')).pane, Number(pane));
+    utimesSync(long, 1, 1);
+  }
+  process.env.TERN_PANE = '7';
+  await chat().fire('session_start');
+  assert.deepEqual(readdirSync(folder()), ['7.json']);
+});
+
 test('a file that was taken away is there again with the next event, although nothing changed', async () => {
   const { fire } = chat();
   await fire('session_start');
@@ -184,7 +197,7 @@ test('a chat that starts takes away what a crash left for more than a day, and o
     utimesSync(join(folder(), name), new Date(), Date.now() / 1000 - hours * 3600);
   };
   mkdirSync(folder());
-  for (const name of ['3.json', '3.json.55.tmp', 'notes.json', '3.json.bak', '3.json.x.tmp', '1234567890.json']) put(name, 25);
+  for (const name of ['3.json', '3.json.55.tmp', 'notes.json', '3.json.bak', '3.json.x.tmp', '1234567890123456.json']) put(name, 25);
   for (const name of ['4.json', '4.json.55.tmp']) put(name, 23);
   mkdirSync(join(folder(), '5.json'));
   utimesSync(join(folder(), '5.json'), 1, 1);
@@ -195,7 +208,7 @@ test('a chat that starts takes away what a crash left for more than a day, and o
   }
   delete process.env.TERN_PANE; // in any terminal
   await chat().fire('session_start');
-  const stays = ['1234567890.json', '3.json.bak', '3.json.x.tmp', '4.json', '4.json.55.tmp', '5.json', ...(process.platform === 'win32' ? [] : ['6.json']), 'notes.json'];
+  const stays = ['1234567890123456.json', '3.json.bak', '3.json.x.tmp', '4.json', '4.json.55.tmp', '5.json', ...(process.platform === 'win32' ? [] : ['6.json']), 'notes.json'];
   assert.deepEqual(readdirSync(folder()).sort(), stays);
   assert.ok(existsSync(join(home, 'mine')));
 });
