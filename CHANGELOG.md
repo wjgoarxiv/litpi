@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.11 - 2027-01-01
 
 - `lit start work order-page` finds `plans/order-page.md` or `plans/2027-01-01-order-page.md` by its name alone.
 - Tern's list also shows chats in its second and later windows.
