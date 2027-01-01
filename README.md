@@ -197,6 +197,8 @@ about it, or you add it later:
 npx @litfamily/litpi@latest tern install
 ```
 
+<p align="center"><img src="./docs/assets/tern-list.webp" width="820" alt="A Tern window with three chats. The list in the sidebar shows a pi chat that asks which photo should come first, an oh-my-pi chat that has finished, and the open oh-my-pi chat, with 3 of 6 rows of its plan done. The open chat shows the LitPi card and status line." /><br /><sub>Three chats in Tern. The answers come from a stand-in model on the same computer.</sub></p>
+
 `tern uninstall` takes it out again. [More on the list](./docs/reference.md#the-list-in-terns-sidebar)
 
 ## Limits

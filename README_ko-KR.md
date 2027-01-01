@@ -191,6 +191,8 @@ npx @litfamily/litpi@latest extensions install --all --yes    # 전부, 약 40 M
 npx @litfamily/litpi@latest tern install
 ```
 
+<p align="center"><img src="./docs/assets/tern-list.webp" width="820" alt="대화 세 개가 열린 Tern 창. 사이드바의 목록에는 어느 사진을 먼저 둘지 묻는 pi 대화, 끝난 oh-my-pi 대화, 계획의 6단계 중 3단계를 마친 지금의 oh-my-pi 대화가 있습니다. 열린 대화에는 LitPi의 카드와 상태 줄이 보입니다." /><br /><sub>Tern에서 연 대화 세 개. 답은 같은 컴퓨터에서 도는 대역 모델이 냅니다.</sub></p>
+
 `tern uninstall`로 다시 뺍니다. [목록 자세히](./docs/reference_ko-KR.md#tern-사이드바의-목록)
 
 ## 알아 둘 한계
