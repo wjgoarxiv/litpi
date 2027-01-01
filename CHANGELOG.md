@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.10 - 2027-01-01
 
 - When rows of the running plan wait with a `BLOCKED:` or `IMPOSSIBLE:` line, the card says how many beside its count: `3/22 · 18 blocked`.
   Tern's list says it too. A narrow card leaves it out first. In Tern a card with such rows shows the sunset only when it is very wide.
