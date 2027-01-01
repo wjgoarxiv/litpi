@@ -71,6 +71,16 @@ expect-node ".chat.resting[title='π - notes, rests']"
 `, { rests, works, ready, broke, asks });
 });
 
+test('a plan with blocked rows says how many behind its count', { skip }, () => {
+  play('blocked', `CHAT(works, 2)
+${TAB}CHAT(stuck, 4)
+wait 2500
+shot chats
+expect-node ".chat.working[title$=': work, 2/5 done']"
+expect-node ".chat.working[title$=': work, 3/22 done, 18 blocked']"
+`, { works, stuck: { ...works, run: { ...RUN, done: 3, total: 22, blocked: 18 } } });
+});
+
 test('a long question and helpers fit a narrow list and large letters', { skip }, () => {
   const long = { ...asks, title: 'π - shop - export of the invoices', events: [['turn_start'], says('Shall I write the invoices as CSV with a semicolon, or keep the file as it is now?')] };
   for (const [name, size, css] of [['narrow', 14, '.head, .chats { width: 140px; }'], ['large', 20, '']]) play(name, `ui-font-size ${size}
@@ -142,6 +152,23 @@ wait 60000
     writeFileSync(join(home, 'tern', '902.json'), '{ half');
   } });
   assert.deepEqual(files.sort(), ['2.json', '901.json'], 'a fresh file may belong to another window');
+});
+
+test('a chat that was killed leaves the list, though its file and its screen are still there', { skip }, () => {
+  const { files } = play('killed', `CHAT(dies, 2)
+expect "illed"
+${TAB}CHAT(rests, 4)
+wait 2500
+expect-node ".chats > .chat.resting:only-child"
+`, { dies: { ...works, dies: true }, rests });
+  assert.ok(files.includes('2.json'));
+});
+
+test('a pi chat stays in the list where the clock of Tern fell behind, as after a sleep of the computer', { skip }, () => {
+  play('clock', `CHAT(pi, 2)
+wait 2500
+expect-node ".chats > .chat.working:only-child"
+`, { pi: works }, { edit: (plugin) => change(plugin, 'window.luau', 'SLACK = 2000', 'SLACK = -600000') });
 });
 
 test('an oh-my-pi chat that Tern knows too stands there once, and one without LitPi stands there by what Tern knows', { skip }, () => {

@@ -99,28 +99,6 @@ local function clean()
 	end
 end
 
---- The facts of the session in a pane, or nil when the file is not about what runs there now.
-local function told(info, agent): any
-	local facts = read(fileOf(info.pane))
-	if not facts or facts.version ~= 1 or not STATES[facts.state] or info.exited then
-		return nil
-	end
-	-- The input of an agent is a prompt to Tern too, so there its state counts.
-	if if agent then agent.state == "exited" else info.at_prompt then
-		return nil
-	end
-	if now() - (count(facts.at) or 0) > LEFT_BEHIND then
-		return nil
-	end
-	local running = info.running
-	-- After `fg` the command is younger than its program.
-	local again = running and (string.match(running.line or "", "^%s*fg") or string.match(running.line or "", "^%s*%%"))
-	if running and running.ms and not again and now() - running.ms > (count(facts.began) or 0) + SLACK then
-		return nil -- the program that wrote it is gone, and this is a later one
-	end
-	return facts
-end
-
 local function base(path: string?): string?
 	return string.match(path or "", "([^/\\]+)[/\\]*$")
 end
@@ -128,6 +106,29 @@ end
 local function isPi(command: string?): boolean
 	local program = base(string.match(command or "", "^%s*(%S+)"))
 	return program == "pi" or program == "omp"
+end
+
+--- The facts of the session in a pane, or nil when the file is not about what runs there now.
+local function told(info, agent): any
+	local facts = read(fileOf(info.pane))
+	if not facts or facts.version ~= 1 or not STATES[facts.state] or info.exited then
+		return nil
+	end
+	-- The input of an agent is a prompt to Tern too, so there its state counts. Elsewhere pi's own input can look like the
+	-- shell's prompt, and after a kill the shell's prompt like none: the chat is gone when a command ended and none runs.
+	if if agent then agent.state == "exited" else info.running == nil and (info.at_prompt or info.last) then
+		return nil
+	end
+	if now() - (count(facts.at) or 0) > LEFT_BEHIND then
+		return nil
+	end
+	local running = info.running
+	-- After `fg` the command is younger than its program, and after a sleep of the computer Tern's clock is behind.
+	local again = running and (string.match(running.line or "", "^%s*fg") or string.match(running.line or "", "^%s*%%"))
+	if running and running.ms and not again and not isPi(running.line) and now() - running.ms > (count(facts.began) or 0) + SLACK then
+		return nil -- the program that wrote it is gone, and this is a later one
+	end
+	return facts
 end
 
 --- The title of the pane, unless it is only what was typed there.
@@ -164,9 +165,12 @@ local function lineOf(state: string, facts): string?
 	elseif state == "working" then
 		table.insert(parts, text(facts.stage) or text(facts.work) or "works")
 	end
-	local done, total = count(facts.done), count(facts.total)
+	local done, total, blocked = count(facts.done), count(facts.total), count(facts.blocked)
 	if done and total and total > 0 then
 		table.insert(parts, string.format("%d/%d done", done, total))
+		if blocked and blocked > 0 then
+			table.insert(parts, string.format("%d blocked", blocked))
+		end
 	end
 	return if #parts > 0 then table.concat(parts, ", ") else nil
 end
