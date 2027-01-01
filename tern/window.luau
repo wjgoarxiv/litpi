@@ -1,6 +1,7 @@
 -- The list of the pi and oh-my-pi chats of this window. In each chat LitPi writes a small file about it (lib/pane.mjs);
 -- once a second this half reads those of its own panes and works out the rows, and list.luau draws them.
 local tern = require("tern")
+local place = require("./place")
 
 local HOUR = 3600 * 1000
 local LEFT_BEHIND = 24 * HOUR -- of a file that nobody has written since
@@ -17,9 +18,7 @@ local function text(value): string?
 	return if type(value) == "string" and value ~= "" then value else nil
 end
 
--- The same folder as `HOME` in lib/state.mjs.
-local user = tern.getenv(if tern.runtime.os == "windows" then "USERPROFILE" else "HOME") or ""
-local folder = (text(tern.getenv("LITPI_HOME")) or user .. "/.litpi") .. "/tern"
+local folder = place.folder
 local kept: { [string]: any } = {} -- what Tern's store did not take
 local shown: string? = nil -- the rows on the screen, as text
 local failures = 0
@@ -110,7 +109,7 @@ end
 
 --- The facts of the session in a pane, or nil when the file is not about what runs there now.
 local function told(info, agent): any
-	local facts = read(fileOf(info.pane))
+	local facts = if place.covers(info) then read(fileOf(info.pane)) else nil
 	if not facts or facts.version ~= 1 or not STATES[facts.state] or info.exited then
 		return nil
 	end
@@ -322,7 +321,7 @@ end
 
 local function tick(cx)
 	tern.timer(1000, tick)
-	if now() - cleaned >= 60000 then
+	if now() - cleaned >= 60000 and place.coversAny(cx.session:panes()) then
 		cleaned = now()
 		clean()
 	end
@@ -330,8 +329,10 @@ local function tick(cx)
 end
 tern.timer(200, tick)
 
-tern.on("pane_closed", function(ev)
-	remove(fileOf(ev.pane))
+tern.on("pane_closed", function(ev, cx)
+	if place.coversAny(cx.session:panes()) then
+		remove(fileOf(ev.pane))
+	end
 	forget(ev.pane)
 end)
 

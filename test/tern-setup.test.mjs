@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -47,7 +47,7 @@ function box(programs, real = null) {
   };
   const ran = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter((line) => line.startsWith('tern')) : []);
   const settings = settingsDir(join(home, '.litpi'));
-  return { home, cli, talk, ran, settings, list: join(config, 'plugins/litpi'), link: join(config, 'plugins/litpi.path') };
+  return { home, cli, talk, ran, settings, list: join(config, 'plugins/litpi'), link: join(config, 'plugins/litpi.path'), there: join(home, 'windows/plugins/litpi') };
 }
 const same = (list) => hashOf(list) === hashOf(join(ROOT, 'tern'));
 
@@ -183,13 +183,71 @@ test('what Tern refuses is told, and never called added', async () => {
   assert.equal(cli(['tern', 'install'], { STAND_IN_FAILS: 'tern' }).status, 1);
 });
 
-test('without Tern nobody hears of it, and the command says why, also in WSL', async () => {
+test('without Tern nobody hears of it, and the command says why', async () => {
   const { talk, cli } = box(['pi']);
   const { text, asked } = await talk('install', ['', 'n']);
   assert.doesNotMatch(text + asked.join(''), /Tern/u);
   const alone = cli(['tern', 'install']);
   assert.equal(alone.status, 1);
   assert.match(alone.text, /Tern was not found/u);
-  assert.doesNotMatch(alone.text, /WSL/u);
-  assert.match(cli(['tern'], { WSL_DISTRO_NAME: 'Ubuntu' }).text, /From WSL, LitPi cannot add it to Tern for Windows/u);
+});
+
+// In WSL the window that shows the chats is Tern for Windows, which reads only the plugins of Windows.
+const WSL = { WSL_DISTRO_NAME: 'Test' };
+const posix = { skip: process.platform === 'win32' && 'the stand-ins are shell scripts' };
+function isThere({ there, home }) {
+  const { folder, wsl } = JSON.parse(readFileSync(join(there, 'config.json'), 'utf8'));
+  assert.deepEqual([folder, wsl], [`//wsl.localhost/Test${home}/.litpi/tern`, true]);
+  for (const name of readdirSync(join(ROOT, 'tern'))) assert.equal(readFileSync(join(there, name), 'utf8'), readFileSync(join(ROOT, 'tern', name), 'utf8'), name);
+}
+
+test('in WSL one yes puts the list into Tern for Windows too, and uninstall takes it out of both', posix, async () => {
+  for (const own of [true, false]) {
+    const one = box(['pi', 'tern.exe', 'wslpath', ...(own ? ['tern'] : [])]);
+    const first = await one.talk('install', ['', 'y', 'n'], {}, WSL);
+    assert.equal(first.status, 0, first.text);
+    assert.match(first.text, /list in Tern: .*Tern for Windows: added to the sidebar/u);
+    isThere(one);
+    assert.equal(existsSync(one.list), own);
+    const again = await one.talk('install', [''], {}, WSL);
+    assert.equal(again.asked.length, 1);
+    assert.match(one.cli(['tern'], WSL).text, /sidebar of Tern for Windows.*WSL tabs you open from now on/u);
+    assert.deepEqual(one.ran(), [...(own ? ['tern plugin install'] : []), 'tern.exe plugin install']);
+    assert.equal(one.cli(['uninstall'], WSL).status, 0);
+    assert.deepEqual([existsSync(one.list), existsSync(one.there)], [false, false]);
+    assert.equal(readState(one.settings).tern, undefined);
+  }
+});
+
+test('an update brings the list to Tern for Windows, renews it there, and leaves it out once it was taken out', posix, async () => {
+  const one = box(['pi', 'tern', 'tern.exe', 'wslpath']);
+  one.cli(['install', '--yes']);
+  one.cli(['tern', 'install']); // as a LitPi that did not look for Windows left it
+  assert.ok(!existsSync(one.there));
+  assert.match(one.cli(['update'], WSL).text, /Tern for Windows: added/u);
+  isThere(one);
+  writeFileSync(join(one.there, 'plugin.toml'), 'id = "litpi"\nversion = "0.9.0"\n');
+  await updateState(one.settings, (state) => ({ ...state, tern: { ...state.tern, windows: hashOf(one.there) } }));
+  assert.match(one.cli(['update'], WSL).text, /Tern for Windows: renewed/u);
+  isThere(one);
+  rmSync(one.there, { recursive: true });
+  one.cli(['update'], WSL);
+  assert.deepEqual([existsSync(one.there), same(one.list)], [false, true]);
+  assert.equal(one.cli(['tern', 'install'], WSL).status, 0);
+  isThere(one);
+  assert.equal(one.cli(['tern', 'uninstall'], WSL).status, 0);
+  assert.deepEqual([existsSync(one.there), existsSync(one.list)], [false, false]);
+});
+
+test('a plugin of someone else in Tern for Windows stays, and what Tern for Windows refuses is told', posix, () => {
+  const foreign = box(['pi', 'tern', 'tern.exe', 'wslpath']);
+  mkdirSync(foreign.there, { recursive: true });
+  writeFileSync(join(foreign.there, 'plugin.toml'), 'id = "litpi"\n');
+  assert.match(foreign.cli(['tern', 'install'], WSL).text, /litpi in Tern for Windows .*stays as it is/u);
+  assert.deepEqual([readdirSync(foreign.there), same(foreign.list)], [['plugin.toml'], true]);
+  const broken = box(['pi', 'tern', 'tern.exe', 'wslpath']);
+  const { status, text } = broken.cli(['tern', 'install'], { ...WSL, STAND_IN_FAILS: 'tern.exe' });
+  assert.equal(status, 1);
+  assert.match(text, /Tern for Windows: not added: .*the disk is full/u);
+  assert.ok(same(broken.list));
 });

@@ -239,8 +239,11 @@ npx @litfamily/litpi@latest tern uninstall   # take it out
 ```
 
 `update` brings the list up to date with LitPi, and `uninstall` takes it out with the last program that had LitPi. A plugin `litpi` in Tern that
-you linked, changed or got from elsewhere stays as it is, and LitPi says so. The list is not on phones that are connected to Tern, and an
-install in WSL cannot add it to Tern for Windows.
+you linked, changed or got from elsewhere stays as it is, and LitPi says so. The list is not on phones that are connected to Tern.
+
+In WSL the list also goes into Tern for Windows, because that program draws the WSL tabs and loads only the plugins of Windows. One yes counts
+for both, `update` brings it to those who already have the list, and WSL tabs you open from then on are in it. `tern`, `tern uninstall` and
+`uninstall` cover both places. If you take the list out in Tern for Windows, `update` leaves it out until you run `tern install` again.
 
 ### Round ends
 

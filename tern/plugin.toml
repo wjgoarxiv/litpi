@@ -5,6 +5,7 @@ version = "1.0.0"
 description = "A list of the pi and oh-my-pi chats of the window in the sidebar: who waits for you, and how far the others are."
 icon = "sparkle"
 window = "window.luau"
+host = "host.luau"
 
 [ui.list]
 entry = "list.luau"

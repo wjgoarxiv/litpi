@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- In WSL the list of chats now also goes into Tern for Windows. That program draws the WSL tabs but loads only the plugins of Windows, so the
+  list never showed there, and a chat in WSL did not learn which pane it is in. Now one yes puts it into both, and `update` brings it to those
+  who already have the list. Open a new WSL tab to see it. `tern`, `tern uninstall` and `uninstall` cover both places.
+
 ## 0.1.11 - 2027-01-01
 
 - `lit start work order-page` finds `plans/order-page.md` or `plans/2027-01-01-order-page.md` by its name alone.

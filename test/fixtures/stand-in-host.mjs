@@ -12,12 +12,23 @@ if (/models/u.test(words[0])) { // it only tells, so the log of what changed som
   else console.log(models.length === 0 ? 'No models available' : ['provider  model  context', ...models.map((one) => `${one.replace('/', '  ')}  200K`)].join('\n'));
   process.exit();
 }
-if (program === 'tern') { // it copies a plugin as Tern does, and writes to the log only what changes something
-  const plugins = join(home, 'tern-settings/plugins');
-  if (words[1] === 'dir') console.log(JSON.stringify({ dir: plugins }));
+if (program === 'wslpath') { // names a path of WSL as Windows does, if it is there, and the other way round
+  if (words[0] === '-w' && !existsSync(words[1])) throw new Error(`wslpath: ${words[1]}`);
+  console.log(words[0] === '-w' ? `//wsl.localhost/Test${words[1]}`.replaceAll('/', '\\') : words[1].replace(/^C:/u, ''));
+  process.exit();
+}
+if (program === 'tern.exe') { // Tern for Windows knows only paths of Windows
+  const root = '//wsl.localhost/Test';
+  if (words[1] === 'install' && !words[2].startsWith(`${root}/`)) throw new Error('no such folder in Windows');
+  words[2] = words[2]?.replace(root, '');
+}
+if (/^tern/u.test(program)) { // it copies a plugin as Tern does, and writes to the log only what changes something
+  const windows = program === 'tern.exe';
+  const plugins = join(home, windows ? 'windows/plugins' : 'tern-settings/plugins');
+  if (words[1] === 'dir') console.log(JSON.stringify({ dir: windows ? `C:${plugins}` : plugins }));
   else {
-    appendFileSync(log, `tern plugin ${words[1]}${words.includes('--force') ? ' --force' : ''}\n`);
-    if (fails === 'tern') throw new Error('stand-in: the disk is full');
+    appendFileSync(log, `${program} plugin ${words[1]}${words.includes('--force') ? ' --force' : ''}\n`);
+    if (fails === program) throw new Error('stand-in: the disk is full');
     if (existsSync(join(plugins, 'litpi.path'))) throw new Error('litpi is linked');
     const at = join(plugins, 'litpi');
     if (words[1] === 'install' && existsSync(at) && !words.includes('--force')) throw new Error('litpi is already installed');

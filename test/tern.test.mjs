@@ -52,6 +52,25 @@ const broke = { cwd: '/work/api', title: 'π - api', ago: 3 * MINUTE + HALF, eve
 const ready = { cwd: '/work/docs', title: 'π - docs', ago: 12 * MINUTE + HALF, events: [['turn_start'], says('Done.')] };
 const rests = { cwd: '/work/notes', title: 'π - notes' };
 
+test('in Tern for Windows the list reads the files in WSL, and a WSL shell learns the number of its pane', { skip }, () => {
+  const inWindows = (plugin) => writeFileSync(join(plugin, 'config.json'), JSON.stringify({ folder: join(plugin, '../.litpi/tern'), wsl: true }));
+  const elsewhere = (root) => ({ HOME: join(root, 'windows'), USERPROFILE: join(root, 'windows'), LITPI_HOME: '' });
+  play('wsl', `CHAT(asks, 2)\nwait 2500\nexpect-node ".chat.waiting"\n`, { asks }, { edit: inWindows, homes: elsewhere });
+  // Without a window Tern takes the shell of SHELL; this one notes what it was given. One shell stands ready before Tern has
+  // read the plugin, so only some of them can know.
+  const given = (shell, edit) => {
+    let note;
+    play(`given-${shell}`, TAB, {}, { edit, homes(root) {
+      note = join(root, 'given');
+      writeFileSync(join(root, shell), `#!/bin/sh\necho "$WSLENV" >> '${note}'\nexec /bin/sh "$@"\n`, { mode: 0o755 });
+      return { SHELL: join(root, shell), WSLENV: 'COLORTERM/u' };
+    } });
+    return readFileSync(note, 'utf8');
+  };
+  assert.match(given('wsl.exe', inWindows), /^TERN_PANE\/u:COLORTERM\/u\b/mu);
+  for (const plain of [given('other.exe', inWindows), given('wsl.exe')]) assert.doesNotMatch(plain, /TERN_PANE/u);
+});
+
 test('the chats stand in the sidebar, those that need the user first, each with what it asks or how far it is', { skip }, () => {
   play('order', `CHAT(rests, 2)
 ${TAB}CHAT(works, 4)
@@ -274,7 +293,7 @@ test('the list reads the folder that the chats write to: under HOME, and on Wind
 wait 2500
 expect-node ".chat.waiting"
 `, { asks }, { homes, edit(plugin) {
-      if (system === 'windows') change(plugin, 'window.luau', 'tern.runtime.os', '"windows"', false);
+      if (system === 'windows') change(plugin, 'place.luau', 'tern.runtime.os', '"windows"', false);
     } });
   }
 });

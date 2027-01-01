@@ -240,8 +240,12 @@ npx @litfamily/litpi@latest tern uninstall   # 빼기
 ```
 
 `update`는 목록도 LitPi에 맞게 새로 바꾸고, `uninstall`은 LitPi가 있던 마지막 프로그램에서 빠질 때 목록도 뺍니다. 직접 연결했거나 고쳤거나
-다른 데서 가져온 `litpi` 플러그인이 Tern에 있으면 그대로 두고, 그렇다고 알려 줍니다. Tern에 연결한 휴대전화에는 목록이 나오지 않고,
-WSL에서 설치하면 윈도우용 Tern에는 넣을 수 없습니다.
+다른 데서 가져온 `litpi` 플러그인이 Tern에 있으면 그대로 두고, 그렇다고 알려 줍니다. Tern에 연결한 휴대전화에는 목록이 나오지 않습니다.
+
+WSL에서는 윈도우용 Tern에도 목록을 넣습니다. WSL 탭을 그리는 것은 윈도우용 Tern이고, 이 프로그램은 윈도우에 있는 플러그인만 읽기 때문입니다.
+한 번 네라고 답하면 두 곳에 모두 들어가고, 이미 목록을 쓰던 사람에게는 `update`가 넣어 줍니다. 그 뒤에 여는 WSL 탭부터 목록에 나옵니다.
+`tern`, `tern uninstall`, `uninstall`은 두 곳을 함께 다룹니다. 윈도우용 Tern에서 직접 뺐다면 `tern install`을 다시 실행할 때까지 `update`가
+넣지 않습니다.
 
 ### 둥근 끝
 
